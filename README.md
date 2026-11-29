@@ -1,0 +1,43 @@
+# LiftLog
+
+Personal, ad-free, offline-first strength & hypertrophy tracker (PWA).
+
+**Stack:** Vite + React 19 + TypeScript, Tailwind CSS v4, Lucide icons, Dexie (IndexedDB), vite-plugin-pwa (Workbox), Zod.
+
+```bash
+npm install
+npm run dev       # http://localhost:5173
+npm test          # unit tests (vitest + fake-indexeddb)
+npm run build     # production build + service worker in dist/
+npm run preview   # serve dist/ (test install/offline here)
+npm run icons     # regenerate PNG icons from public/favicon.svg
+```
+
+To install on a phone, serve `dist/` over **HTTPS** (any static host such as Netlify, Cloudflare Pages, or Vercel; SPA fallback to `index.html`), then use *Add to Home Screen*.
+
+## Data model (`src/db/types.ts`)
+
+| Table | Purpose | Key indexes |
+|---|---|---|
+| `exercises` | Seeded library (stable `ex_*` ids) + custom (`custom_*`) | `name`, `equipment`, `*primaryMuscles` |
+| `programs` | Mesocycles: `weeks[] → days[] → exercises[] (slots) → sets[]` | `status`, `parentProgramId` |
+| `workouts` | Logged sessions (Phase 2) | `startedAt`, `[programId+weekIndex]` |
+| `setLogs` | One flat row per set, for analytics and PRs (Phase 2/4) | `[exerciseId+completedAt]` |
+| `bodyweights` | Daily bodyweight (Phase 4) | `&date` |
+| `photos` | Progress photos as Blobs (Phase 4) | `date` |
+| `aiConversations` | AI architect chats (Phase 3) | `updatedAt` |
+| `settings` | Single `app` row: units, bars, plates, warm-up templates, AI key | — |
+
+Cross-week identity: `dayKey` and `slotKey` stay the same for "the same day or exercise slot" across weeks. This drives forward-propagated edits, "swap for remaining weeks", and progression lookups.
+
+Backups (Settings → Export JSON) contain every table, with photos inlined as base64. The API key is excluded by default.
+
+## Decisions log
+
+- Default unit: **kg**.
+- Auto-progression: next-session targets are **shown as a suggestion** you accept, not silently pre-filled.
+- Warm-ups: generated from **Wendler 5/3/1** (40% × 5, 50% × 5, 60% × 3 of training max).
+
+## Hosting
+
+`.github/workflows/deploy.yml` builds, tests, and deploys every push to `main` to GitHub Pages at `https://<user>.github.io/<repo>/`. One-time setup: repo **Settings → Pages → Source: GitHub Actions**.

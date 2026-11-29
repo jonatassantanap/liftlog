@@ -1,0 +1,298 @@
+/**
+ * LiftLog database schema.
+ *
+ * All tables are defined up front (including those used in later phases) so
+ * the IndexedDB schema stays stable and backups are forward-compatible.
+ *
+ * Conventions
+ * - IDs are strings (crypto.randomUUID). Seeded library exercises use stable
+ *   slug IDs ("ex_barbell_bench_press") so AI imports can match them.
+ * - Timestamps are epoch milliseconds. Calendar dates are "YYYY-MM-DD".
+ * - Weights are stored in the unit chosen in Settings (kg or lb).
+ * - RPE is the canonical intensity value; RIR is derived as 10 - RPE.
+ */
+
+export type ID = string;
+
+// ---------------------------------------------------------------- exercises
+
+export const MUSCLE_GROUPS = [
+  'chest',
+  'lats',
+  'upper_back',
+  'traps',
+  'front_delts',
+  'side_delts',
+  'rear_delts',
+  'biceps',
+  'triceps',
+  'forearms',
+  'abs',
+  'obliques',
+  'lower_back',
+  'glutes',
+  'quads',
+  'hamstrings',
+  'adductors',
+  'abductors',
+  'calves',
+  'neck',
+] as const;
+export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
+
+export const EQUIPMENT = [
+  'barbell',
+  'dumbbell',
+  'machine',
+  'cable',
+  'smith',
+  'bodyweight',
+  'kettlebell',
+  'ez_bar',
+  'trap_bar',
+  'band',
+  'other',
+] as const;
+export type Equipment = (typeof EQUIPMENT)[number];
+
+export type Mechanic = 'compound' | 'isolation';
+
+export interface Exercise {
+  id: ID;
+  name: string;
+  primaryMuscles: MuscleGroup[];
+  secondaryMuscles: MuscleGroup[];
+  equipment: Equipment;
+  mechanic: Mechanic;
+  /** Overrides the global default rest when this exercise is logged. */
+  defaultRestSec?: number;
+  /** Loading increment override (e.g. 1 for dumbbells that jump 1 kg). */
+  weightIncrement?: number;
+  notes?: string;
+  isCustom: boolean;
+  archived: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+// ---------------------------------------------------------------- programs
+
+export type SetType = 'warmup' | 'working' | 'drop' | 'amrap';
+
+export interface SetPrescription {
+  id: ID;
+  type: SetType;
+  repMin: number;
+  repMax: number;
+  /** 6–10. RIR is shown as 10 - targetRpe. */
+  targetRpe?: number;
+  /** Percent of the exercise's e1RM (e.g. 75). */
+  percent1RM?: number;
+}
+
+export type ProgressionRule =
+  | { type: 'none' }
+  /** Hit repMax on every working set → add weight; else add reps. */
+  | { type: 'double'; weightIncrement: number }
+  /** Adjust load by `percentPerRpe` for each RPE point off target. */
+  | { type: 'rpe'; percentPerRpe: number }
+  /** Add a fixed amount every successful session. */
+  | { type: 'linear'; weightIncrement: number };
+
+export interface ProgramExercise {
+  id: ID;
+  /**
+   * Shared across weeks for "the same slot" (e.g. W1 Day A slot 1 and W2
+   * Day A slot 1). Used by "swap for all remaining weeks" and progression.
+   */
+  slotKey: ID;
+  exerciseId: ID;
+  /** Exercises in the same day sharing a group label form a superset. */
+  supersetGroup?: string;
+  restSec?: number;
+  notes?: string;
+  /** Overrides the program-level progression rule. */
+  progression?: ProgressionRule;
+  warmupTemplateId?: ID;
+  sets: SetPrescription[];
+}
+
+export interface ProgramDay {
+  id: ID;
+  /** Shared across weeks for the same training day (e.g. "Push A"). */
+  dayKey: ID;
+  name: string;
+  exercises: ProgramExercise[];
+}
+
+export interface ProgramWeek {
+  id: ID;
+  name?: string;
+  isDeload: boolean;
+  days: ProgramDay[];
+}
+
+export type ProgramStatus = 'draft' | 'active' | 'archived';
+export type ProgramSource = 'manual' | 'ai' | 'import';
+
+export interface Program {
+  id: ID;
+  name: string;
+  description?: string;
+  status: ProgramStatus;
+  source: ProgramSource;
+  /** Set when this program was forked from another. */
+  parentProgramId?: ID;
+  progression: ProgressionRule;
+  weeks: ProgramWeek[];
+  /** Pointer used by the logger to suggest the next session. */
+  currentWeekIndex: number;
+  startedAt?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+// ---------------------------------------------------------------- workouts (Phase 2)
+
+export interface WorkoutExercise {
+  id: ID;
+  exerciseId: ID;
+  /** Program slot this came from, if any. */
+  slotKey?: ID;
+  /** If swapped mid-workout, the original prescribed exercise. */
+  swappedFromExerciseId?: ID;
+  supersetGroup?: string;
+  restSec?: number;
+  notes?: string;
+}
+
+export type WorkoutStatus = 'active' | 'completed' | 'discarded';
+
+export interface Workout {
+  id: ID;
+  name: string;
+  programId?: ID;
+  weekIndex?: number;
+  dayKey?: ID;
+  status: WorkoutStatus;
+  exercises: WorkoutExercise[];
+  startedAt: number;
+  endedAt?: number;
+  notes?: string;
+}
+
+/** One row per logged set; kept flat for fast per-exercise analytics. */
+export interface SetLog {
+  id: ID;
+  workoutId: ID;
+  workoutExerciseId: ID;
+  exerciseId: ID;
+  order: number;
+  type: SetType;
+  /** Drop sets reference the set they follow. */
+  parentSetId?: ID;
+  weight: number;
+  reps: number;
+  rpe?: number;
+  // Prescription snapshot (for progression decisions)
+  targetRepMin?: number;
+  targetRepMax?: number;
+  targetRpe?: number;
+  completed: boolean;
+  completedAt?: number;
+  /** Cached estimated 1RM using the formula in Settings. */
+  e1rm?: number;
+  prFlags?: Array<'weight' | 'reps' | 'e1rm'>;
+}
+
+// ---------------------------------------------------------------- body (Phase 4)
+
+export interface BodyweightEntry {
+  id: ID;
+  date: string; // YYYY-MM-DD (unique)
+  weight: number;
+  note?: string;
+}
+
+export type PhotoPose = 'front' | 'side' | 'back' | 'other';
+
+export interface ProgressPhoto {
+  id: ID;
+  date: string;
+  pose: PhotoPose;
+  blob: Blob;
+  thumb?: Blob;
+  note?: string;
+  createdAt: number;
+}
+
+// ---------------------------------------------------------------- AI (Phase 3)
+
+export interface AIMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: number;
+}
+
+export interface AIConversation {
+  id: ID;
+  title: string;
+  messages: AIMessage[];
+  /** Program created/updated from this conversation. */
+  programId?: ID;
+  createdAt: number;
+  updatedAt: number;
+}
+
+// ---------------------------------------------------------------- settings
+
+export type WeightUnit = 'kg' | 'lb';
+export type E1rmFormula = 'epley' | 'brzycki';
+
+export interface Barbell {
+  id: ID;
+  name: string;
+  weight: number;
+}
+
+export interface PlateInventory {
+  weight: number;
+  /** Total plates owned (both sides combined). */
+  count: number;
+}
+
+export interface WarmupStep {
+  /** Percent of the first working set's weight. 0 = empty bar. */
+  percent: number;
+  reps: number;
+}
+
+export interface WarmupTemplate {
+  id: ID;
+  name: string;
+  steps: WarmupStep[];
+}
+
+export interface AISettings {
+  provider: 'anthropic' | 'openai';
+  apiKey: string;
+  model: string;
+}
+
+export interface Settings {
+  id: 'app';
+  unit: WeightUnit;
+  defaultRestSec: number;
+  barbells: Barbell[];
+  defaultBarbellId: ID;
+  plates: PlateInventory[];
+  warmupTemplates: WarmupTemplate[];
+  defaultWarmupTemplateId: ID;
+  e1rmFormula: E1rmFormula;
+  /** PRs are computed only from sets after this date (history is kept). */
+  prBaselineDate?: string;
+  intensityDisplay: 'rpe' | 'rir';
+  restTimerSound: boolean;
+  restTimerVibrate: boolean;
+  ai: AISettings;
+}

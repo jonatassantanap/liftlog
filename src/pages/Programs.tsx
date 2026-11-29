@@ -1,0 +1,204 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Archive, CalendarRange, CheckCircle2, Copy, MoreVertical, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Button, Card, EmptyState, Field, IconButton, Input, Modal, NumberInput, PageHeader, cx } from '../components/ui';
+import { db } from '../db/db';
+import type { Program } from '../db/types';
+import { createProgram, forkProgram } from '../lib/program';
+
+const SPLITS: Record<string, string[]> = {
+  'Full body ×3': ['Full Body A', 'Full Body B', 'Full Body C'],
+  'Upper / Lower ×4': ['Upper A', 'Lower A', 'Upper B', 'Lower B'],
+  'Push / Pull / Legs ×3': ['Push', 'Pull', 'Legs'],
+  'PPL ×6': ['Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B'],
+  'Torso / Limbs ×4': ['Torso A', 'Limbs A', 'Torso B', 'Limbs B'],
+  'Custom (1 day)': ['Day 1'],
+};
+
+export async function setActiveProgram(id: string) {
+  await db.transaction('rw', db.programs, async () => {
+    const active = await db.programs.where('status').equals('active').toArray();
+    await Promise.all(active.filter((p) => p.id !== id).map((p) => db.programs.update(p.id, { status: 'draft' })));
+    const p = await db.programs.get(id);
+    await db.programs.update(id, { status: 'active', startedAt: p?.startedAt ?? Date.now(), updatedAt: Date.now() });
+  });
+}
+
+export default function ProgramsPage() {
+  const programs = useLiveQuery(() => db.programs.orderBy('updatedAt').reverse().toArray(), []);
+  const [creating, setCreating] = useState(false);
+  const [menuFor, setMenuFor] = useState<Program | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const navigate = useNavigate();
+
+  const visible = (programs ?? []).filter((p) => showArchived || p.status !== 'archived');
+  const archivedCount = (programs ?? []).filter((p) => p.status === 'archived').length;
+
+  const fork = async (p: Program) => {
+    const f = forkProgram(p);
+    await db.programs.add(f);
+    setMenuFor(null);
+    navigate(`/programs/${f.id}`);
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Programs"
+        right={
+          <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+            <Plus size={16} /> New
+          </Button>
+        }
+      />
+      <main className="mx-auto max-w-2xl space-y-3 px-4 py-4">
+        {programs && visible.length === 0 && (
+          <EmptyState
+            icon={<CalendarRange size={48} />}
+            title="No programs yet"
+            body="Build a multi-week mesocycle with your own split, rep ranges and RPE targets."
+            action={
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                <Plus size={18} /> Create program
+              </Button>
+            }
+          />
+        )}
+        {visible.map((p) => {
+          const days = p.weeks[0]?.days.length ?? 0;
+          const exCount = p.weeks[0]?.days.reduce((n, d) => n + d.exercises.length, 0) ?? 0;
+          return (
+            <Card key={p.id} className={cx('flex items-start gap-3', p.status === 'archived' && 'opacity-60')}>
+              <Link to={`/programs/${p.id}`} className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <h2 className="truncate text-base font-bold">{p.name}</h2>
+                  {p.status === 'active' && (
+                    <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase text-accent-ink">Active</span>
+                  )}
+                  {p.status === 'archived' && (
+                    <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-bold uppercase text-muted">Archived</span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-sm text-muted">
+                  {p.weeks.length} weeks · {days} days/wk · {exCount} exercises
+                  {p.status === 'active' && ` · on week ${p.currentWeekIndex + 1}`}
+                </p>
+                {p.description && <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{p.description}</p>}
+              </Link>
+              <IconButton label="Program actions" onClick={() => setMenuFor(p)}>
+                <MoreVertical size={20} />
+              </IconButton>
+            </Card>
+          );
+        })}
+        {archivedCount > 0 && (
+          <button type="button" className="w-full py-2 text-sm text-muted" onClick={() => setShowArchived((v) => !v)}>
+            {showArchived ? 'Hide' : 'Show'} {archivedCount} archived
+          </button>
+        )}
+      </main>
+
+      <NewProgramModal open={creating} onClose={() => setCreating(false)} onCreated={(id) => navigate(`/programs/${id}`)} />
+
+      <Modal open={!!menuFor} onClose={() => setMenuFor(null)} title={menuFor?.name ?? ''}>
+        {menuFor && (
+          <div className="grid gap-2">
+            {menuFor.status !== 'active' && (
+              <Button
+                className="justify-start"
+                onClick={async () => {
+                  await setActiveProgram(menuFor.id);
+                  setMenuFor(null);
+                }}
+              >
+                <CheckCircle2 size={18} /> Set as active program
+              </Button>
+            )}
+            <Button className="justify-start" onClick={() => fork(menuFor)}>
+              <Copy size={18} /> Duplicate / fork for next block
+            </Button>
+            <Button
+              className="justify-start"
+              onClick={async () => {
+                await db.programs.update(menuFor.id, { status: menuFor.status === 'archived' ? 'draft' : 'archived' });
+                setMenuFor(null);
+              }}
+            >
+              <Archive size={18} /> {menuFor.status === 'archived' ? 'Unarchive' : 'Archive'}
+            </Button>
+            <Button
+              variant="danger"
+              className="justify-start"
+              onClick={async () => {
+                if (!confirm(`Delete "${menuFor.name}"? Logged workouts are kept.`)) return;
+                await db.programs.delete(menuFor.id);
+                setMenuFor(null);
+              }}
+            >
+              <Trash2 size={18} /> Delete
+            </Button>
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}
+
+function NewProgramModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
+  const [name, setName] = useState('');
+  const [weeks, setWeeks] = useState<number | undefined>(5);
+  const [split, setSplit] = useState('Upper / Lower ×4');
+
+  const create = async () => {
+    const p = createProgram(name.trim() || 'New program', Math.max(1, Math.min(16, weeks ?? 4)), SPLITS[split]);
+    await db.programs.add(p);
+    onClose();
+    setName('');
+    onCreated(p.id);
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="New program"
+      footer={
+        <>
+          <Button className="flex-1" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" className="flex-1" onClick={create}>
+            Create
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Name">
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Hypertrophy Block 1" autoFocus />
+        </Field>
+        <Field label="Weeks" hint="Including any deload week. You can add/remove weeks later.">
+          <NumberInput value={weeks} onValue={setWeeks} min={1} max={16} className="h-11" />
+        </Field>
+        <Field group label="Split template">
+          <div className="grid grid-cols-2 gap-2">
+            {Object.keys(SPLITS).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setSplit(s)}
+                className={cx(
+                  'rounded-xl border p-3 text-left text-sm font-medium',
+                  split === s ? 'border-accent bg-accent/10 text-accent' : 'border-line text-zinc-300',
+                )}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </Field>
+      </div>
+    </Modal>
+  );
+}
