@@ -92,6 +92,7 @@ const ALIASES: Record<string, string> = {
   'incline bench': 'ex_incline_barbell_bench_press',
   'incline press': 'ex_incline_dumbbell_press',
   'dumbbell incline press': 'ex_incline_dumbbell_press',
+  'bayesian curl': 'ex_bayesian_cable_curl',
   'incline dumbbell bench press': 'ex_incline_dumbbell_press',
   'dumbbell press': 'ex_dumbbell_bench_press',
   'flat dumbbell press': 'ex_dumbbell_bench_press',
@@ -170,6 +171,33 @@ function similarity(a: string[], b: string[]): number {
   return (2 * inter) / (A.size + B.size); // Dice coefficient on words
 }
 
+/** Equipment named in an exercise name ("(Dumbbell)", "Cable", "Smith Machine"...), if any. */
+export function equipmentIn(name: string): Equipment | undefined {
+  const n = name.toLowerCase();
+  if (/smith/.test(n)) return 'smith';
+  if (/trap.?bar|hex.?bar/.test(n)) return 'trap_bar';
+  if (/\bez.?bar\b|\(ez\)/.test(n)) return 'ez_bar';
+  if (/dumbbell|\bdb\b/.test(n)) return 'dumbbell';
+  if (/kettlebell|\bkb\b/.test(n)) return 'kettlebell';
+  if (/barbell|\bbb\b/.test(n)) return 'barbell';
+  if (/cable|\brope\b/.test(n)) return 'cable';
+  if (/machine|plate.?loaded|\blever\b/.test(n)) return 'machine';
+  if (/\bband\b/.test(n)) return 'band';
+  return undefined;
+}
+
+/** A name that says "Dumbbell" must not match a barbell exercise, etc. */
+function compatible(eq: Equipment | undefined, ex: Exercise | undefined): boolean {
+  return !eq || !ex || ex.equipment === eq;
+}
+
+/** Word-order-insensitive key; "bench" is dropped next to incline/decline ("Dumbbell Incline Bench Press"). */
+function sortedKey(name: string): string {
+  const w = normalizeName(name);
+  const drop = w.includes('incline') || w.includes('decline');
+  return w.filter((x) => !(drop && x === 'bench')).sort().join(' ');
+}
+
 /** Match a name from an imported file against the library (including custom exercises). */
 export function matchExercise(name: string, library: Exercise[], id?: string): ExerciseMatch {
   const active = library.filter((e) => !e.archived);
@@ -185,27 +213,37 @@ export function matchExercise(name: string, library: Exercise[], id?: string): E
   const sameKey = active.find((e) => key(e.name) === k);
   if (sameKey) return { name, status: 'exact', exerciseId: sameKey.id, score: 1 };
 
-  // Other apps often write equipment in brackets: "Bench Press (Barbell)", "Squat (Barbell)".
+  const eq = equipmentIn(name);
+  const byIdMap = new Map(library.map((e) => [e.id, e]));
+
+  // Same words in another order ("Dumbbell Incline Bench Press" = "Incline Dumbbell Press").
+  const sk = sortedKey(name);
+  const sameWords = active.find((e) => sortedKey(e.name) === sk && compatible(eq, e));
+  if (sameWords) return { name, status: 'alias', exerciseId: sameWords.id, score: 0.95 };
+
+  // Other apps often write equipment in brackets: "Bench Press (Barbell)", "Lat Pulldown (Cable)".
   const paren = /^(.*?)\s*\(([^)]+)\)\s*$/.exec(name);
   if (paren) {
     const reordered = matchExercise(`${paren[2]} ${paren[1]}`, library);
-    if (reordered.status === 'exact' || reordered.status === 'alias') return { ...reordered, name, status: 'alias' };
+    if ((reordered.status === 'exact' || reordered.status === 'alias') && compatible(eq, byIdMap.get(reordered.exerciseId!))) {
+      return { ...reordered, name, status: 'alias' };
+    }
     const bare = matchExercise(paren[1], library);
-    if (bare.status === 'exact' || bare.status === 'alias') {
-      // Confident when the bracket names the same equipment as the library exercise ("Lat Pulldown (Cable)").
-      const eq = library.find((e) => e.id === bare.exerciseId)?.equipment;
-      const bracket = paren[2].toLowerCase();
-      const sameEquipment = !!eq && (bracket.startsWith(eq.replace('_', ' ')) || (eq === 'smith' && bracket.startsWith('smith')) || (eq === 'machine' && /machine|plate loaded|lever/.test(bracket)));
-      return { ...bare, name, status: sameEquipment ? 'alias' : 'fuzzy', score: sameEquipment ? 0.95 : 0.8 };
+    if ((bare.status === 'exact' || bare.status === 'alias') && compatible(eq, byIdMap.get(bare.exerciseId!))) {
+      return { ...bare, name, status: 'alias', score: 0.95 };
     }
   }
 
   const aliasId = ALIAS_BY_KEY.get(k);
-  if (aliasId && library.some((e) => e.id === aliasId)) return { name, status: 'alias', exerciseId: aliasId, score: 0.95 };
+  if (aliasId && library.some((e) => e.id === aliasId) && compatible(eq, byIdMap.get(aliasId))) {
+    return { name, status: 'alias', exerciseId: aliasId, score: 0.95 };
+  }
 
+  // Fuzzy: best word overlap among exercises with compatible equipment.
   const words = normalizeName(name);
   let best: { ex: Exercise; score: number } | null = null;
   for (const e of active) {
+    if (!compatible(eq, e)) continue;
     const s = similarity(words, normalizeName(e.name));
     if (!best || s > best.score) best = { ex: e, score: s };
   }

@@ -70,7 +70,12 @@ describe('Strong-style export (preset)', () => {
     expect(matchExercise('Triceps Pushdown (Cable - Straight Bar)', lib)).toMatchObject({ exerciseId: 'ex_triceps_pushdown', status: 'alias' });
     expect(matchExercise('Lat Pulldown (Cable)', lib)).toMatchObject({ exerciseId: 'ex_lat_pulldown', status: 'alias' });
     expect(matchExercise('Seated Leg Curl (Machine)', lib)).toMatchObject({ exerciseId: 'ex_seated_leg_curl', status: 'alias' });
-    expect(matchExercise('Lat Pulldown (Machine)', lib)).toMatchObject({ exerciseId: 'ex_lat_pulldown', status: 'fuzzy' }); // different equipment → check
+    expect(matchExercise('Incline Bench Press (Dumbbell)', lib)).toMatchObject({ exerciseId: 'ex_incline_dumbbell_press', status: 'alias' });
+    expect(matchExercise('Incline Bench Press (Barbell)', lib)).toMatchObject({ exerciseId: 'ex_incline_barbell_bench_press', status: 'alias' });
+    expect(matchExercise('Hammer Curl (Cable)', lib)).toMatchObject({ exerciseId: 'ex_cable_curl', status: 'fuzzy' }); // never the dumbbell one
+    expect(matchExercise('Bayesian Curl', lib)).toMatchObject({ exerciseId: 'ex_bayesian_cable_curl', status: 'alias' });
+    expect(matchExercise('Military Press (Barbell)', lib).exerciseId).toBe('ex_overhead_press');
+    expect(matchExercise('Chest Press (Machine)', lib).exerciseId).toBe('ex_machine_chest_press');
   });
 });
 
