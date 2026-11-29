@@ -30,6 +30,7 @@ function ExerciseFormBody({ exercise, onClose, onSaved }: Omit<Props, 'open'>) {
   const [rest, setRest] = useState<number | undefined>(exercise?.defaultRestSec);
   const [inc, setInc] = useState<number | undefined>(exercise?.weightIncrement);
   const [notes, setNotes] = useState(exercise?.notes ?? '');
+  const [tm, setTm] = useState<number | undefined>(exercise?.trainingMax);
   const [error, setError] = useState('');
 
   const toggle = (list: MuscleGroup[], set: (v: MuscleGroup[]) => void, m: MuscleGroup, other: MuscleGroup[], setOther: (v: MuscleGroup[]) => void) => {
@@ -56,6 +57,7 @@ function ExerciseFormBody({ exercise, onClose, onSaved }: Omit<Props, 'open'>) {
       secondaryMuscles: secondary,
       defaultRestSec: rest,
       weightIncrement: inc,
+      trainingMax: tm,
       notes: notes.trim() || undefined,
       isCustom: exercise?.isCustom ?? true,
       archived: exercise?.archived ?? false,
@@ -115,6 +117,11 @@ function ExerciseFormBody({ exercise, onClose, onSaved }: Omit<Props, 'open'>) {
           <NumberInput value={inc} onValue={setInc} min={0} step={0.5} className="h-11" />
         </Field>
       </div>
+      {mechanic === 'compound' && (
+        <Field label="Training max (5/3/1 warm-ups)" hint="Blank = worked out as 90% of your best recent estimated 1-rep max.">
+          <NumberInput value={tm} onValue={setTm} min={0} step={2.5} className="h-11" />
+        </Field>
+      )}
       <Field label="Notes / cues">
         <textarea
           value={notes}

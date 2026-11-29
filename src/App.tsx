@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { BottomNav } from './components/BottomNav';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import ExercisesPage from './pages/Exercises';
@@ -6,9 +6,12 @@ import HomePage from './pages/Home';
 import ProgramBuilderPage from './pages/ProgramBuilder';
 import ProgramsPage from './pages/Programs';
 import SettingsPage from './pages/Settings';
+import WorkoutPage, { RestTimerBar } from './pages/Workout';
+import { RestTimerProvider } from './lib/restTimer';
 
 export default function App() {
   return (
+    <RestTimerProvider>
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <div className="min-h-dvh pb-24">
         <Routes>
@@ -17,11 +20,21 @@ export default function App() {
           <Route path="/programs/:id" element={<ProgramBuilderPage />} />
           <Route path="/exercises" element={<ExercisesPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/workout/:id" element={<WorkoutPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
       </div>
+      <FloatingTimer />
       <BottomNav />
       <UpdatePrompt />
     </BrowserRouter>
+    </RestTimerProvider>
   );
+}
+
+/** Keep the rest timer visible when you leave the workout screen. */
+function FloatingTimer() {
+  const { pathname } = useLocation();
+  if (pathname.startsWith('/workout/')) return null;
+  return <RestTimerBar floating />;
 }

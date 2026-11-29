@@ -36,7 +36,9 @@ Backups (Settings → Export JSON) contain every table, with photos inlined as b
 
 - Default unit: **kg**.
 - Auto-progression: next-session targets are **shown as a suggestion** you accept, not silently pre-filled.
-- Warm-ups: generated from **Wendler 5/3/1** (40% × 5, 50% × 5, 60% × 3 of training max).
+- Warm-ups: generated from **Wendler 5/3/1** (40% × 5, 50% × 5, 60% × 3 of training max), automatically for barbell-type compound lifts only. Training max = saved value on the exercise, else 90% of best e1RM (last 120 days), else derived from today's working set. Warm-ups round down to the plate step.
+- Rest timer: no rest between superset members or before a drop set; warm-up rests are capped at 60 s.
+- A week advances once every day that has exercises is completed.
 
 ## Hosting
 

@@ -68,6 +68,8 @@ export interface Exercise {
   defaultRestSec?: number;
   /** Loading increment override (e.g. 1 for dumbbells that jump 1 kg). */
   weightIncrement?: number;
+  /** 5/3/1 training max. Blank = 90% of best recent e1RM. */
+  trainingMax?: number;
   notes?: string;
   isCustom: boolean;
   archived: boolean;
@@ -164,6 +166,8 @@ export interface WorkoutExercise {
   supersetGroup?: string;
   restSec?: number;
   notes?: string;
+  /** Why the suggested weights are what they are (progression engine). */
+  suggestion?: string;
 }
 
 export type WorkoutStatus = 'active' | 'completed' | 'discarded';
@@ -198,6 +202,11 @@ export interface SetLog {
   targetRepMin?: number;
   targetRepMax?: number;
   targetRpe?: number;
+  /** Shown as a hint; tapping ✓ on an empty set uses these values. */
+  suggestedWeight?: number;
+  suggestedReps?: number;
+  /** Auto-generated warm-up: percent of training max (or working weight). */
+  warmupPercent?: number;
   completed: boolean;
   completedAt?: number;
   /** Cached estimated 1RM using the formula in Settings. */
@@ -270,6 +279,11 @@ export interface WarmupStep {
 export interface WarmupTemplate {
   id: ID;
   name: string;
+  /**
+   * What the step percentages refer to. 'trainingMax' follows Wendler 5/3/1
+   * (40/50/60% of TM); 'working' = percent of the first working set.
+   */
+  basis?: 'trainingMax' | 'working';
   steps: WarmupStep[];
 }
 

@@ -9,6 +9,7 @@ import type {
   ProgressPhoto,
   SetLog,
   Settings,
+  WarmupTemplate,
   Workout,
 } from './types';
 
@@ -36,6 +37,21 @@ export class LiftLogDB extends Dexie {
       settings: 'id',
     });
 
+    // v2: Wendler 5/3/1 warm-up template becomes the default.
+    this.version(2)
+      .stores({})
+      .upgrade(async (tx) => {
+        await tx
+          .table('settings')
+          .toCollection()
+          .modify((st: Settings) => {
+            if (!st.warmupTemplates.some((t) => t.id === WENDLER_TEMPLATE.id)) {
+              st.warmupTemplates = [{ ...WENDLER_TEMPLATE }, ...st.warmupTemplates];
+            }
+            st.defaultWarmupTemplateId = WENDLER_TEMPLATE.id;
+          });
+      });
+
     this.on('populate', (tx) => {
       tx.table('exercises').bulkAdd(seedExercises());
       tx.table('settings').add(defaultSettings());
@@ -43,9 +59,19 @@ export class LiftLogDB extends Dexie {
   }
 }
 
+export const WENDLER_TEMPLATE: WarmupTemplate = {
+  id: 'wu_wendler_531',
+  name: 'Wendler 5/3/1',
+  basis: 'trainingMax',
+  steps: [
+    { percent: 40, reps: 5 },
+    { percent: 50, reps: 5 },
+    { percent: 60, reps: 3 },
+  ],
+};
+
 export function defaultSettings(): Settings {
   const barId = uid();
-  const warmupId = uid();
   return {
     id: 'app',
     unit: 'kg',
@@ -66,9 +92,11 @@ export function defaultSettings(): Settings {
       { weight: 1.25, count: 4 },
     ],
     warmupTemplates: [
+      { ...WENDLER_TEMPLATE },
       {
-        id: warmupId,
+        id: uid(),
         name: 'Standard ramp',
+        basis: 'working',
         steps: [
           { percent: 0, reps: 10 },
           { percent: 40, reps: 8 },
@@ -79,13 +107,14 @@ export function defaultSettings(): Settings {
       {
         id: uid(),
         name: 'Short (isolation / 2nd lift)',
+        basis: 'working',
         steps: [
           { percent: 50, reps: 8 },
           { percent: 75, reps: 4 },
         ],
       },
     ],
-    defaultWarmupTemplateId: warmupId,
+    defaultWarmupTemplateId: WENDLER_TEMPLATE.id,
     e1rmFormula: 'epley',
     intensityDisplay: 'rpe',
     restTimerSound: true,
