@@ -1,0 +1,58 @@
+# LiftLog: notes for future sessions
+
+A personal, single-user, offline-first strength & hypertrophy tracker (PWA). The owner is not a developer: explain things in plain language, give them links and tap-by-tap steps, and verify changes yourself before saying they work.
+
+**Live app:** https://jonatassantanap.github.io/liftlog/ · every push to `main` deploys via `.github/workflows/deploy.yml` (tests → build → GitHub Pages). Check a deploy with `gh run list -R jonatassantanap/liftlog --limit 1`.
+
+## Commands
+
+```bash
+npm install
+npm run dev        # local dev
+npm test           # vitest (fake-indexeddb); keep it green
+npx tsc -b         # strict type-check (noUnusedLocals is on)
+npm run build      # build + service worker; BASE_PATH=/liftlog/ to mimic Pages
+npm run preview    # serve dist/ on :4173
+```
+
+UI checks: Playwright + Chromium are preinstalled in the cloud container. Write a CommonJS script that does `require('playwright')` (run with `NODE_PATH=$(npm root -g)`), use `devices['iPhone 13']`, and drive `npm run preview`. To test the AI paths without a key, intercept `https://api.anthropic.com/**` with `page.route`. Look at screenshots: several real bugs were only visible that way.
+
+Commits: author `jonatassantanap <jonatassantanap@users.noreply.github.com>` (never the personal email; a privacy hook blocks it).
+
+## Owner's product decisions (don't silently change)
+
+- **Units:** kg default. Weights are stored in the unit chosen in Settings; switching units converts stored data.
+- **Progression is a suggestion, not autofill.** Suggested weight/reps appear as grey placeholders; tapping ✓ on an empty set uses them; "Use" fills a whole exercise.
+- **Warm-ups:** Wendler 5/3/1 (40/50/60% of training max × 5/5/3), added automatically **only to barbell-type compound lifts**. Training max = saved on the exercise, else 90% of best e1RM (120 days), else from today's working set. Warm-ups round down.
+- **No in-app AI chat** (built, then dropped by the owner). AI is used through "copy instructions → any free AI chat → paste/upload the reply". An Anthropic API key is optional and only lets LiftLog do the same conversions itself.
+- **Backups:** data only lives on the phone. After each finished workout, offer "Back up now" (share sheet → Save to Files/iCloud Drive). Home reminder after 7 days. Silent background backup isn't possible for a web app.
+- Navigation: Home · Programs · Progress · Body · Settings (exercise library is under Progress → Library).
+
+## Architecture
+
+Vite + React 19 + TypeScript (strict), Tailwind v4 (`@theme` tokens in `src/index.css`, dark only), lucide icons, Dexie (IndexedDB), vite-plugin-pwa (generateSW, `registerType: 'prompt'` + update banner), Recharts (lazy-loaded pages), Zod, `@anthropic-ai/sdk` (lazy), `read-excel-file`.
+
+- `src/db/types.ts`: the whole schema (all tables). `src/db/db.ts`: Dexie versions + migrations (v2: 5/3/1 default template; v3: AI model default). **Add a new `version(n)` for any data migration**; there's a migration test.
+- `src/lib/`: pure logic, unit-tested: `program.ts` (week/slot ops), `progression.ts`, `warmup.ts`, `plates.ts`, `e1rm.ts`, `stats.ts` (PR detection, recaps, streaks, moving average), `wrapped.ts`, `workout.ts` (start/finish/swap/sets; `completeSet` computes e1RM + PR flags), `programFormat.ts` / `programExport.ts` (program file format), `historyImport.ts` / `historyStore.ts` (history import, PR recompute, undo, CSV export), `exerciseMatch.ts` (name → library matching), `ai.ts` (Claude structured outputs).
+- Identity across weeks: `dayKey` / `slotKey` are shared by "the same day/exercise slot" in every week; that's what forward edits, "swap for remaining weeks" and progression rely on.
+- `SetLog` is one flat row per set, indexed `[exerciseId+completedAt]`; only completed sets carry `completedAt` (so they're the only ones in that index).
+
+## File formats (documented for users; keep docs in sync)
+
+- `docs/PROGRAM_FORMAT.md`: LiftLog Program Format (Markdown + one ```json block, days written once, `rpeRamp`, `deloadWeeks`, `byWeek`). Reader is deliberately lenient (smart quotes, comments, trailing commas). Export → import must round-trip (test).
+- `docs/HISTORY_FORMAT.md`: history import. **The AI never rewrites history rows**; it only returns a small column *mapping* from headers + sample rows, and LiftLog converts every row locally. Presets: Strong, Hevy, LiftLog CSV (layouts inferred, not from official docs). Imports are tagged (`importId`), duplicate-safe, undoable; PR flags are recomputed afterwards.
+
+## Claude API usage (`src/lib/ai.ts`)
+
+Browser calls with the user's key (`dangerouslyAllowBrowser: true`); default model `claude-opus-5-5`; `client.beta.messages.parse` + `betaZodOutputFormat` (strict schemas: no unions/records, use `.nullable()`); refusal fallback via `betas: ['server-side-fallback-2026-07-01']`, `fallbacks: 'default'`; system prompts cached. Load the `claude-api` skill before changing this.
+
+## Gotchas learned the hard way
+
+- `Field` in `components/ui.tsx` renders a `<label>`; use `<Field group>` when it contains buttons (a label forwards taps to its first control: tapping "Quads" toggled "Chest").
+- `useLiveQuery` returns `undefined` while loading: return `?? null` from queries so "loaded, nothing found" is distinguishable.
+- Don't put side effects inside React state updaters (StrictMode double-invokes them); the program builder uses a ref-based autosave.
+- iOS only allows `navigator.share` inside a user gesture: prepare files **before** the tap (`BackupButton`).
+- Exercise matching must respect equipment in names (`"Incline Bench Press (Dumbbell)"` ≠ barbell incline) and handle Strong/Hevy-style `Name (Equipment)`.
+- Number parsing: `62,5` is a decimal comma; `1,234` (comma + 3 digits) is thousands.
+- Charts: colours in `components/charts.tsx` were validated (dataviz skill) against the dark surface; keep single-series charts legend-free and the bodyweight chart's dots+line encoding.
+- The phone may be an iPhone: no `navigator.vibrate`, background JS is paused (rest-timer chime only while open), notifications need the PWA installed.
