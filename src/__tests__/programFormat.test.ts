@@ -203,3 +203,13 @@ describe('spreadsheet instructions', () => {
     expect(t).not.toContain('ABOUT ME');
   });
 });
+
+describe('currentWeek', () => {
+  it('starts mid-program and round-trips', () => {
+    const f = parseProgramText('{"name":"X","weeks":12,"currentWeek":5,"days":[{"name":"A","exercises":[{"exercise":"Leg Press","sets":3,"reps":"8-12"}]}]}');
+    const p = buildProgram(f, resolve).program;
+    expect(p.currentWeekIndex).toBe(4);
+    const exName = (id: string) => lib.find((e) => e.id === id)!.name;
+    expect(programToJson(p, exName).currentWeek).toBe(5);
+  });
+});

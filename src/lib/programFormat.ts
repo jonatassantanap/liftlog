@@ -77,6 +77,8 @@ export const programFileSchema = z
     name: z.string().trim().min(1),
     description: z.string().optional(),
     weeks: num.pipe(z.number().int().min(1).max(52)),
+    /** Week to start on (1-based), e.g. when continuing a program mid-way. */
+    currentWeek: num.optional(),
     progression: progressionSchema.optional(),
     rpeRamp: num.optional(),
     deloadWeeks: z.array(num).optional(),
@@ -303,7 +305,7 @@ export function buildProgram(file: ProgramFile, resolve: (name: string, id?: str
       source: 'import',
       progression: toProgressionRule(file.progression, unit) ?? { type: 'double', weightIncrement: unit === 'kg' ? 2.5 : 5 },
       weeks,
-      currentWeekIndex: 0,
+      currentWeekIndex: Math.max(0, Math.min(weekCount - 1, Math.round((file.currentWeek ?? 1) - 1))),
       createdAt: now,
       updatedAt: now,
     },

@@ -18,6 +18,7 @@ A Markdown document. The text is for humans; LiftLog reads the **first ```json b
 | `weeks` | yes | Number of weeks, including deloads (1–52) |
 | `days` | yes | Training days, written once and repeated every week |
 | `progression` | no | `{"type":"double","increment":2.5}` · `"linear"` + `increment` · `"rpe"` + `percentPerRpe` · `"none"` |
+| `currentWeek` | no | Week to start on (1-based), for continuing a program part-way |
 | `rpeRamp` | no | RPE added to working sets each (non-deload) week |
 | `deloadWeeks` | no | e.g. `[6]`. These weeks are flagged as deloads |
 | `autoDeload` | no | Default `true`: on deload weeks, halve the sets and lower RPE by 2 (unless that exercise has a `byWeek` entry for that week) |

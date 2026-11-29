@@ -85,6 +85,7 @@ export function programToJson(p: Program, exName: (id: string) => string): Json 
     name: p.name,
     description: p.description,
     weeks: p.weeks.length,
+    currentWeek: p.currentWeekIndex > 0 ? p.currentWeekIndex + 1 : undefined,
     progression: progressionJson(p.progression),
     deloadWeeks: deloadWeeks.length ? deloadWeeks : undefined,
     // Deload changes are already written out per week.
@@ -229,6 +230,7 @@ Top-level fields:
 - "progression" (optional): how loads progress between sessions. {"type":"double","increment":2.5} = add reps until the top of the range on every set, then add weight. Other types: "linear" (with "increment"), "rpe" (with "percentPerRpe"), "none".
 - "rpeRamp" (optional): RPE added to every working set each week, e.g. 0.5 turns @7 into 7.5, 8, 8.5...
 - "deloadWeeks" (optional): e.g. [6]. On those weeks LiftLog automatically halves the sets and lowers RPE by 2.
+- "currentWeek" (optional): week to start on, when continuing a program part-way through (e.g. 5).
 
 Each exercise:
 - "exercise": name. Use names EXACTLY from the library list below whenever possible.
