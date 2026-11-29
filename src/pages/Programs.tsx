@@ -146,7 +146,7 @@ export default function ProgramsPage() {
             <Button
               className="justify-start"
               onClick={async () => {
-                const ok = await copyText(buildAIInstructions(library ?? [], settings.unit, programToMarkdown(menuFor, exMap)));
+                const ok = await copyText(buildAIInstructions(library ?? [], settings.unit, { current: programToMarkdown(menuFor, exMap) }));
                 setMenuFor(null);
                 if (ok) alert('Copied! Paste it into an AI chat, describe the changes you want, then import its reply.');
               }}

@@ -183,14 +183,21 @@ const EXAMPLE = {
   ],
 };
 
-export function buildAIInstructions(library: Exercise[], unit: 'kg' | 'lb', current?: string): string {
+export function buildAIInstructions(library: Exercise[], unit: 'kg' | 'lb', opts: { current?: string; source?: string } = {}): string {
+  const { current, source } = opts;
   const names = library
     .filter((e) => !e.archived)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((e) => `- ${e.name} (${EQUIPMENT_LABEL[e.equipment]})`)
     .join('\n');
 
-  const intro = current
+  const intro = source
+    ? `I use a workout app called LiftLog. Below is a training program from a spreadsheet or document. Please convert it into LiftLog's import format, described below. Keep the author's days, exercises, sets, reps, effort targets and week-to-week changes. Tell me about anything you had to guess.
+
+MY PROGRAM (each line is a spreadsheet row, cells separated by " | "):
+${source}
+`
+    : current
     ? `I use a workout app called LiftLog. Below is my current program in LiftLog's import format. Please modify it as I describe, then give me the complete updated program in the same format.
 
 WHAT I WANT CHANGED (edit this before sending):

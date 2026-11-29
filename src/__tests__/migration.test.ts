@@ -32,3 +32,16 @@ it('upgrades a Phase 1 (v1) database: keeps data, adds 5/3/1 as default warm-up'
   expect((await db.programs.get('p1'))!.name).toBe('My block');
   db.close();
 });
+
+it('v3 sets Claude Opus 5.5 as the AI model when no key was saved', async () => {
+  const name = 'liftlog-migration-v3';
+  const v2 = new Dexie(name);
+  v2.version(2).stores({ settings: 'id', exercises: 'id', programs: 'id' });
+  await v2.open();
+  await v2.table('settings').put({ id: 'app', warmupTemplates: [], ai: { provider: 'openai', apiKey: '', model: 'claude-sonnet-5-5' } });
+  v2.close();
+  const db = new LiftLogDB(name);
+  await db.open();
+  expect((await db.settings.get('app'))!.ai).toEqual({ provider: 'anthropic', apiKey: '', model: 'claude-opus-5-5' });
+  db.close();
+});

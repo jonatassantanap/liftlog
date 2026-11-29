@@ -193,3 +193,13 @@ describe('docs example', () => {
     expect(p.weeks[5].isDeload).toBe(true);
   });
 });
+
+describe('spreadsheet instructions', () => {
+  it('embeds the sheet text and the format', () => {
+    const t = buildAIInstructions(lib, 'kg', { source: 'Push | Bench press | 3 | 6-8' });
+    expect(t).toContain('MY PROGRAM');
+    expect(t).toContain('Push | Bench press | 3 | 6-8');
+    expect(t).toContain('LIFTLOG IMPORT FORMAT');
+    expect(t).not.toContain('ABOUT ME');
+  });
+});

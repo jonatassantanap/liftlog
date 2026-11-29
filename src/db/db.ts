@@ -52,6 +52,19 @@ export class LiftLogDB extends Dexie {
           });
       });
 
+    // v3: AI runs on Claude; default model is Claude Opus 5.5 (only if no key was ever set).
+    this.version(3)
+      .stores({})
+      .upgrade(async (tx) => {
+        await tx
+          .table('settings')
+          .toCollection()
+          .modify((st: Settings) => {
+            if (!st.ai?.apiKey) st.ai = { provider: 'anthropic', apiKey: '', model: 'claude-opus-5-5' };
+            else st.ai.provider = 'anthropic';
+          });
+      });
+
     this.on('populate', (tx) => {
       tx.table('exercises').bulkAdd(seedExercises());
       tx.table('settings').add(defaultSettings());
@@ -119,7 +132,7 @@ export function defaultSettings(): Settings {
     intensityDisplay: 'rpe',
     restTimerSound: true,
     restTimerVibrate: true,
-    ai: { provider: 'anthropic', apiKey: '', model: 'claude-sonnet-5-5' },
+    ai: { provider: 'anthropic', apiKey: '', model: 'claude-opus-5-5' },
   };
 }
 

@@ -36,6 +36,12 @@ Backups (Settings → Export JSON) contain every table, with photos inlined as b
 
 **Programs → Import → Copy instructions**, paste them into any AI chat, then upload or paste its reply. Programs export to the same Markdown format (**⋯ → Export as file**), or with **⋯ → Copy for an AI to edit** you can ask a chat to modify one. See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md).
 
+## Spreadsheets and messy text
+
+**Programs → Import → Upload spreadsheet** (.xlsx/.csv). Without an API key, LiftLog prepares a message (sheet + format) to paste into a free AI chat. With an optional Anthropic API key (Settings → AI assistant), Claude reads it directly using structured outputs (`src/lib/ai.ts`), with server-side refusal fallback enabled. Every import ends in the same review screen.
+
+An in-app AI chat was prototyped and dropped: the copy-to-any-chat flow covers it with no key or cost.
+
 ## Decisions log
 
 - Default unit: **kg**.

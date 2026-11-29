@@ -312,38 +312,34 @@ function WarmupTemplateEditor({
   );
 }
 
-const MODEL_SUGGESTIONS: Record<Settings['ai']['provider'], string[]> = {
-  anthropic: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'],
-  openai: ['gpt-5', 'gpt-5-mini'],
-};
+const MODELS = [
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (recommended)' },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (cheaper)' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (cheapest)' },
+];
 
 function AISection({ s }: { s: Settings }) {
   const [show, setShow] = useState(false);
-  const setAI = (patch: Partial<Settings['ai']>) => updateSettings({ ai: { ...s.ai, ...patch } });
+  const [test, setTest] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [testing, setTesting] = useState(false);
+  const setAI = (patch: Partial<Settings['ai']>) => {
+    setTest(null);
+    return updateSettings({ ai: { ...s.ai, provider: 'anthropic', ...patch } });
+  };
+  const custom = !MODELS.some((m) => m.id === s.ai.model);
   return (
-    <Section title="AI assistant">
+    <Section title="AI assistant (Claude)">
       <p className="text-xs text-muted">
-        Used for the AI Program Architect and spreadsheet importer. Your key is stored only on this device and sent directly to
-        the provider. It is excluded from backups by default.
+        Optional. Lets LiftLog read spreadsheets and messy text by itself, without copy-pasting into a chat. Get a key at <b>console.anthropic.com</b> → API keys (you pay Anthropic per
+        use, usually cents). The key is stored only on this device, sent only to Anthropic, and left out of backups by default.
       </p>
-      <Field group label="Provider">
-        <Segmented
-          value={s.ai.provider}
-          options={['anthropic', 'openai']}
-          labels={['Anthropic', 'OpenAI']}
-          onChange={(v) => {
-            const provider = v as Settings['ai']['provider'];
-            setAI({ provider, model: MODEL_SUGGESTIONS[provider][0] });
-          }}
-        />
-      </Field>
       <Field group label="API key">
         <div className="flex gap-2">
           <Input
             type={show ? 'text' : 'password'}
             value={s.ai.apiKey}
             onChange={(e) => setAI({ apiKey: e.target.value.trim() })}
-            placeholder={s.ai.provider === 'anthropic' ? 'sk-ant-…' : 'sk-…'}
+            placeholder="sk-ant-…"
             autoComplete="off"
             spellCheck={false}
           />
@@ -353,13 +349,34 @@ function AISection({ s }: { s: Settings }) {
         </div>
       </Field>
       <Field label="Model">
-        <Input value={s.ai.model} onChange={(e) => setAI({ model: e.target.value })} list="ai-models" />
-        <datalist id="ai-models">
-          {MODEL_SUGGESTIONS[s.ai.provider].map((m) => (
-            <option key={m} value={m} />
+        <Select value={custom ? '__custom' : s.ai.model} onChange={(e) => e.target.value !== '__custom' && setAI({ model: e.target.value })}>
+          {MODELS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
           ))}
-        </datalist>
+          {custom && <option value="__custom">{s.ai.model}</option>}
+        </Select>
       </Field>
+      <Button
+        size="sm"
+        disabled={!s.ai.apiKey || testing}
+        onClick={async () => {
+          setTesting(true);
+          try {
+            const { testConnection } = await import('../lib/ai');
+            setTest({ ok: true, msg: `Connected: ${await testConnection(s.ai)}` });
+          } catch (e) {
+            const { aiErrorMessage } = await import('../lib/ai');
+            setTest({ ok: false, msg: await aiErrorMessage(e) });
+          } finally {
+            setTesting(false);
+          }
+        }}
+      >
+        {testing ? 'Testing…' : 'Test key'}
+      </Button>
+      {test && <p className={cx('text-sm', test.ok ? 'text-accent' : 'text-danger')}>{test.msg}</p>}
     </Section>
   );
 }

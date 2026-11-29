@@ -1,6 +1,7 @@
-import { AlertTriangle, ArrowLeft, Check, ClipboardCopy, FileUp, Plus, Search, Share2, Sparkles, Wand2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bot, Check, ClipboardCopy, FileSpreadsheet, FileUp, Info, Loader2, Plus, Search, Share2, Sparkles, Wand2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { aiErrorMessage, extractProgram, MAX_SOURCE_CHARS, spreadsheetToText } from '../lib/ai';
 import { ExercisePickerModal, useExercises } from '../components/ExerciseBrowser';
 import { Button, Card, Field, Input, Modal, PageHeader, cx } from '../components/ui';
 import { db } from '../db/db';
@@ -35,16 +36,20 @@ export default function ImportProgramPage() {
   const [name, setName] = useState('');
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [notes, setNotes] = useState<string[]>([]);
+  const [aiBusy, setAiBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const sheetInput = useRef<HTMLInputElement>(null);
+  const [prepared, setPrepared] = useState<string | null>(null);
+  const [preparedCopied, setPreparedCopied] = useState(false);
+  const hasKey = !!settings.ai.apiKey;
 
   const instructions = useMemo(() => (library ? buildAIInstructions(library, settings.unit) : ''), [library, settings.unit]);
 
-  const read = (raw: string) => {
-    setError('');
+  /** Show the review screen for a parsed program. */
+  const review = (f: ProgramFile, aiNotes: string[] = []) => {
     if (!library) return;
-    try {
-      const f = parseProgramText(raw);
-      setRows(
+    setRows(
         referencedExercises(f).map(({ name: n, id }) => {
           const m = matchExercise(n, library, id);
           return {
@@ -56,13 +61,62 @@ export default function ImportProgramPage() {
           };
         }),
       );
-      setName(f.name);
-      setFile(f);
-      window.scrollTo({ top: 0 });
+    setName(f.name);
+    setNotes(aiNotes);
+    setFile(f);
+    window.scrollTo({ top: 0 });
+  };
+
+  const read = (raw: string) => {
+    setError('');
+    if (!library) return;
+    try {
+      review(parseProgramText(raw));
     } catch (e) {
       setError(e instanceof ProgramFormatError ? e.message : `Couldn't read that: ${(e as Error).message}`);
     }
   };
+
+  /** Let Claude read text the direct reader can't (spreadsheets, coach notes...). */
+  const readWithAI = async (source: string) => {
+    if (!library || aiBusy) return;
+    setError('');
+    if (source.length > MAX_SOURCE_CHARS) {
+      setError(`That's too much text for one import (${Math.round(source.length / 1000)}k characters). Try one sheet or a few weeks at a time.`);
+      return;
+    }
+    setAiBusy(true);
+    try {
+      const { file: f, notes: n } = await extractProgram(settings.ai, { source, library, unit: settings.unit });
+      review(f, n);
+    } catch (e) {
+      setError(await aiErrorMessage(e));
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const onSpreadsheet = async (f: File) => {
+    if (sheetInput.current) sheetInput.current.value = '';
+    setError('');
+    try {
+      const t = await spreadsheetToText(f);
+      if (!t.trim()) return setError('That file looks empty.');
+      setText(t);
+      // A LiftLog-format file can be read directly, no AI needed.
+      try {
+        return review(parseProgramText(t));
+      } catch {
+        /* not our format */
+      }
+      if (hasKey) return readWithAI(t);
+      // No key: hand it to a free AI chat together with the format instructions.
+      if (library) setPrepared(buildAIInstructions(library, settings.unit, { source: t }));
+    } catch (e) {
+      setError(await aiErrorMessage(e));
+    }
+  };
+
 
   const onFile = async (f: File) => {
     const t = await f.text();
@@ -92,6 +146,7 @@ export default function ImportProgramPage() {
     return (
       <Review
         file={file}
+        notes={notes}
         rows={rows}
         setRows={setRows}
         name={name}
@@ -190,12 +245,92 @@ export default function ImportProgramPage() {
               <AlertTriangle size={18} className="mt-0.5 shrink-0" />
               <div className="whitespace-pre-wrap">
                 {error}
-                <p className="mt-2 text-xs text-red-300/70">Tip: paste this error back into the AI chat and ask it to fix the program.</p>
+                {hasKey && text.trim() ? (
+                  <Button size="sm" className="mt-2" disabled={aiBusy} onClick={() => readWithAI(text)}>
+                    <Bot size={16} /> Let the AI read it instead
+                  </Button>
+                ) : (
+                  <p className="mt-2 text-xs text-red-300/70">Tip: paste this error back into the AI chat and ask it to fix the program.</p>
+                )}
               </div>
             </div>
           )}
         </Card>
+
+        <Card className="space-y-3">
+          <div className="flex items-center gap-2">
+            <FileSpreadsheet size={20} className="text-accent" />
+            <h2 className="text-base font-bold">Spreadsheet or other format</h2>
+          </div>
+          <p className="text-sm text-zinc-300">
+            Got a program in Excel/Google Sheets, a coach's PDF copied as text, or your own notes? The AI reads it and converts it.
+            You review everything before saving.
+          </p>
+          <Button className="w-full" disabled={aiBusy} onClick={() => sheetInput.current?.click()}>
+            <FileSpreadsheet size={18} /> Upload spreadsheet (.xlsx, .csv)
+          </Button>
+          {hasKey ? (
+            <>
+              <Button className="w-full" disabled={aiBusy || !text.trim()} onClick={() => readWithAI(text)}>
+                <Bot size={18} /> Let the AI read the pasted text
+              </Button>
+              {aiBusy && (
+                <p className="flex items-center gap-2 text-sm text-accent">
+                  <Loader2 size={16} className="animate-spin" /> Reading your program… this can take up to a minute.
+                </p>
+              )}
+              <p className="text-xs text-zinc-500">Uses your Anthropic API key, usually a few cents per import.</p>
+            </>
+          ) : (
+            <p className="text-xs text-zinc-500">
+              LiftLog turns the sheet into text and prepares a message for a free AI chat, which sends back a file you import above.
+              (Optional: with an API key in Settings, LiftLog can read it directly.)
+            </p>
+          )}
+          <p className="text-xs text-zinc-500">Google Sheets: File → Download → .xlsx or .csv.</p>
+          <input
+            ref={sheetInput}
+            type="file"
+            accept=".xlsx,.csv,.tsv,.txt,.md,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="hidden"
+            onChange={(e) => e.target.files?.[0] && onSpreadsheet(e.target.files[0])}
+          />
+        </Card>
       </main>
+
+      <Modal
+        open={prepared !== null}
+        onClose={() => {
+          setPrepared(null);
+          setPreparedCopied(false);
+        }}
+        title="Ready for an AI chat"
+      >
+        <div className="space-y-3">
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-zinc-300">
+            <li>Copy the message below (it contains your spreadsheet and the format instructions).</li>
+            <li>Paste it into any AI chat (Claude, ChatGPT…).</li>
+            <li>Copy its reply and paste it into <b>Import the answer</b>.</li>
+          </ol>
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              className="flex-1"
+              onClick={async () => {
+                if (prepared && (await copyText(prepared))) setPreparedCopied(true);
+              }}
+            >
+              {preparedCopied ? <Check size={18} /> : <ClipboardCopy size={18} />} {preparedCopied ? 'Copied!' : 'Copy message'}
+            </Button>
+            {'share' in navigator && (
+              <Button onClick={() => prepared && navigator.share({ text: prepared }).catch(() => {})}>
+                <Share2 size={18} /> Share
+              </Button>
+            )}
+          </div>
+          <textarea readOnly value={prepared ?? ''} rows={8} className="w-full rounded-xl border border-line bg-bg p-3 font-mono text-[11px] text-zinc-400" />
+        </div>
+      </Modal>
     </>
   );
 }
@@ -243,6 +378,7 @@ function rowState(r: Row): keyof typeof STATUS_UI {
 
 function Review(props: {
   file: ProgramFile;
+  notes: string[];
   rows: Row[];
   setRows: (r: Row[]) => void;
   name: string;
@@ -299,6 +435,18 @@ function Review(props: {
             {deloads.length > 0 && <span className="rounded-full bg-sky-500/15 px-2.5 py-1 text-sky-300">Deload: week {deloads.join(', ')}</span>}
             {file.rpeRamp ? <span className="rounded-full bg-surface-2 px-2.5 py-1">+{file.rpeRamp} RPE/week</span> : null}
           </div>
+          {props.notes.length > 0 && (
+            <div className="space-y-1 rounded-xl bg-sky-500/10 p-3 text-sm text-sky-200">
+              <p className="flex items-center gap-1.5 font-semibold">
+                <Info size={16} /> Notes from the AI
+              </p>
+              <ul className="list-disc space-y-0.5 pl-5">
+                {props.notes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {preview.warnings.map((w) => (
             <p key={w} className="flex gap-2 text-sm text-amber-400">
               <AlertTriangle size={16} className="mt-0.5 shrink-0" /> {w}
