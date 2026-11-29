@@ -409,8 +409,7 @@ export default function ImportHistoryPage() {
                 <p className="text-accent">{progressMsg}</p>
                 {slow && (
                   <p className="text-amber-300">
-                    This is taking much longer than it should (it normally takes a few seconds). Keep LiftLog open and the screen on. If nothing
-                    changes in a minute, send a screenshot of this message.
+                    This is taking much longer than it should (it normally takes a few seconds). LiftLog may also be open in another window or browser tab, which blocks saving: close every LiftLog window (including in recent apps), reopen it and try again. Your data is safe; importing again won't create duplicates.
                   </p>
                 )}
               </div>

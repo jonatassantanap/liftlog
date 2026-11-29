@@ -1,8 +1,10 @@
 import { AlertTriangle, ArrowLeft, Bot, Check, ClipboardCopy, FileSpreadsheet, FileUp, Info, Loader2, Share2, Sparkles, Wand2 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { aiErrorMessage, extractProgram, MAX_SOURCE_CHARS, spreadsheetToText } from '../lib/ai';
 import { useExercises } from '../components/ExerciseBrowser';
+import { toast } from '../components/Toast';
+import { BUSY_STORAGE_MSG, withTimeout } from '../lib/timeout';
 import { buildMatchRows, ExerciseMatchList, resolveRows, type MatchRow } from '../components/ExerciseMatchReview';
 import { Button, Card, Field, Input, Modal, PageHeader } from '../components/ui';
 import { db } from '../db/db';
@@ -96,10 +98,21 @@ export default function ImportProgramPage() {
   };
 
 
+  // A file picked before the exercise library has loaded is read as soon as it has.
+  const [pendingRead, setPendingRead] = useState<string | null>(null);
+  useEffect(() => {
+    if (pendingRead != null && library) {
+      read(pendingRead);
+      setPendingRead(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingRead, library]);
+
   const onFile = async (f: File) => {
     const t = await f.text();
     setText(t);
-    read(t);
+    if (library) read(t);
+    else setPendingRead(t);
     if (fileInput.current) fileInput.current.value = '';
   };
 
@@ -136,8 +149,11 @@ export default function ImportProgramPage() {
         onSave={async () => {
           setSaving(true);
           try {
-            const id = await saveImport(file, rows, name, settings.unit);
+            const id = await withTimeout(saveImport(file, rows, name, settings.unit), 15_000, BUSY_STORAGE_MSG);
             navigate(`/programs/${id}`, { replace: true });
+          } catch (e) {
+            const err = e as Error;
+            toast(`Couldn't save the program: ${err.name && err.name !== 'Error' ? `${err.name}: ` : ''}${err.message}`, 'error');
           } finally {
             setSaving(false);
           }
@@ -425,7 +441,7 @@ function Review(props: {
         </section>
 
         <Button variant="primary" size="lg" className="w-full" disabled={props.saving} onClick={props.onSave}>
-          <Check size={20} /> Save program
+          {props.saving ? <Loader2 size={20} className="animate-spin" /> : <Check size={20} />} {props.saving ? 'Saving…' : 'Save program'}
         </Button>
       </main>
 
