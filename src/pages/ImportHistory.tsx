@@ -52,6 +52,8 @@ export default function ImportHistoryPage() {
   const [reply, setReply] = useState('');
   const [copied, setCopied] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [progressMsg, setProgressMsg] = useState('');
+  const [slow, setSlow] = useState(false);
   const [overlaps, setOverlaps] = useState(0);
   const [skipOverlaps, setSkipOverlaps] = useState(true);
 
@@ -155,18 +157,26 @@ export default function ImportHistoryPage() {
     if (!parsed) return;
     setBusy('import');
     setError('');
+    setSlow(false);
+    setProgressMsg('Preparing…');
+    const watchdog = setTimeout(() => setSlow(true), 30_000);
     try {
       const { resolve, created } = resolveRows(rows);
       const r = await importHistory(parsed, resolve, created, `${fileName} · imported ${new Date().toLocaleDateString()}`, {
         skipDaysWithWorkouts: overlaps > 0 && skipOverlaps,
+        onProgress: setProgressMsg,
       });
       setResult(r);
       setStep('done');
       window.scrollTo({ top: 0 });
     } catch (e) {
-      setError(`Import failed: ${(e as Error).message}`);
+      const err = e as Error;
+      setError(`Import failed: ${err.name && err.name !== 'Error' ? `${err.name}: ` : ''}${err.message}`);
     } finally {
+      clearTimeout(watchdog);
       setBusy('');
+      setProgressMsg('');
+      setSlow(false);
     }
   };
 
@@ -394,6 +404,17 @@ export default function ImportHistoryPage() {
                 })()}
               </Button>
             </div>
+            {busy === 'import' && (
+              <div className="space-y-1 text-center text-sm">
+                <p className="text-accent">{progressMsg}</p>
+                {slow && (
+                  <p className="text-amber-300">
+                    This is taking much longer than it should (it normally takes a few seconds). Keep LiftLog open and the screen on. If nothing
+                    changes in a minute, send a screenshot of this message.
+                  </p>
+                )}
+              </div>
+            )}
           </>
         )}
 

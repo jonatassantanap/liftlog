@@ -1,4 +1,3 @@
-import Dexie from 'dexie';
 import { db, getSettings } from '../db/db';
 import type { Exercise, SetLog, Settings, Workout, WorkoutExercise } from '../db/types';
 import { toCsv } from './csv';
@@ -37,8 +36,10 @@ export async function importHistory(
   resolve: (sourceName: string) => string,
   newExercises: Exercise[],
   label: string,
-  opts: { skipDaysWithWorkouts?: boolean } = {},
+  opts: { skipDaysWithWorkouts?: boolean; onProgress?: (msg: string) => void } = {},
 ): Promise<ImportResult> {
+  const progress = opts.onProgress ?? (() => {});
+  progress('Checking for workouts already in LiftLog…');
   const settings = await getSettings();
   const importId = uid();
   const existing = await db.workouts.toArray();
@@ -93,6 +94,7 @@ export async function importHistory(
     });
   }
 
+  progress(`Saving ${workouts.length} workouts (${logs.length} sets)…`);
   await db.transaction('rw', db.workouts, db.setLogs, db.exercises, async () => {
     const used = new Set(logs.map((l) => l.exerciseId));
     const toCreate = newExercises.filter((e) => used.has(e.id));
@@ -100,7 +102,9 @@ export async function importHistory(
     await db.workouts.bulkAdd(workouts);
     await db.setLogs.bulkAdd(logs);
   });
-  await recomputePRs([...new Set(logs.map((l) => l.exerciseId))], settings);
+  await recomputePRs([...new Set(logs.map((l) => l.exerciseId))], settings, (done, total) =>
+    progress(`Updating personal records (${done}/${total} exercises)…`),
+  );
   return {
     importId,
     workouts: workouts.length,
@@ -115,21 +119,29 @@ export async function importHistory(
  * rules as live detection (heaviest, rep PR at ≥ weight, best e1RM; nothing
  * before the PR baseline date counts; a first-ever set is never a PR).
  */
-export async function recomputePRs(exerciseIds: string[], settings: Pick<Settings, 'prBaselineDate'>): Promise<void> {
+export async function recomputePRs(
+  exerciseIds: string[],
+  settings: Pick<Settings, 'prBaselineDate'>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<void> {
+  if (!exerciseIds.length) return;
   const baseline = settings.prBaselineDate ? new Date(`${settings.prBaselineDate}T00:00:00`).getTime() : -Infinity;
+  // One read and one write for all exercises: per-exercise writes made every
+  // open screen refresh dozens of times, which was very slow on phones.
+  const all = await db.setLogs.where('exerciseId').anyOf(exerciseIds).toArray();
+  const byExercise = new Map<string, SetLog[]>();
+  for (const s of all) if (s.completed && s.completedAt != null) byExercise.set(s.exerciseId, [...(byExercise.get(s.exerciseId) ?? []), s]);
+  const changed: SetLog[] = [];
+  let n = 0;
   for (const exerciseId of exerciseIds) {
-    const sets = await db.setLogs
-      .where('[exerciseId+completedAt]')
-      .between([exerciseId, Dexie.minKey], [exerciseId, Dexie.maxKey])
-      .toArray();
+    onProgress?.(++n, exerciseIds.length);
+    const sets = (byExercise.get(exerciseId) ?? []).sort((x, y) => x.completedAt! - y.completedAt!);
     let maxW = -Infinity;
     let maxE = 0;
     let any = false;
     const repsAtWeight = new Map<number, number>(); // weight → max reps
-    const changed: SetLog[] = [];
     for (const s of sets) {
-      if (!s.completed) continue;
-      const counts = s.type !== 'warmup' && s.reps > 0 && (s.completedAt ?? 0) >= baseline;
+      const counts = s.type !== 'warmup' && s.reps > 0 && s.completedAt! >= baseline;
       const flags: PRKind[] = [];
       if (counts && any) {
         if (s.weight > maxW) flags.push('weight');
@@ -147,8 +159,8 @@ export async function recomputePRs(exerciseIds: string[], settings: Pick<Setting
       const next = flags.length ? flags : undefined;
       if (JSON.stringify(next) !== JSON.stringify(s.prFlags)) changed.push({ ...s, prFlags: next });
     }
-    if (changed.length) await db.setLogs.bulkPut(changed);
   }
+  if (changed.length) await db.setLogs.bulkPut(changed);
 }
 
 export interface ImportBatch {
