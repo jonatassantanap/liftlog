@@ -368,7 +368,8 @@ function Review(props: {
   }, [file, rows, props.unit]);
   const display = (id: string) => (id.startsWith('new:') ? id.slice(4) : (byId.get(id)?.name ?? id));
 
-  const w1 = preview.program.weeks[0];
+  const startWeek = preview.program.currentWeekIndex;
+  const w1 = preview.program.weeks[startWeek];
   const deloads = preview.program.weeks.map((w, i) => (w.isDeload ? i + 1 : 0)).filter(Boolean);
 
   return (
@@ -420,7 +421,7 @@ function Review(props: {
         <ExerciseMatchList rows={rows} setRows={setRows} library={library} hintFor={hintFor} />
 
         <section className="space-y-2">
-          <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Week 1 preview</h2>
+          <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">{startWeek > 0 ? `Week ${startWeek + 1} preview (starts here)` : 'Week 1 preview'}</h2>
           {w1.days.map((d) => (
             <Card key={d.id} className="space-y-1.5">
               <h3 className="font-bold">{d.name}</h3>
