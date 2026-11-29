@@ -308,5 +308,8 @@ export interface Settings {
   intensityDisplay: 'rpe' | 'rir';
   restTimerSound: boolean;
   restTimerVibrate: boolean;
+  /** Offer a backup after each finished workout. */
+  backupAfterWorkout: boolean;
+  lastBackupAt?: number;
   ai: AISettings;
 }

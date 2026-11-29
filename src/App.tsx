@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { BottomNav } from './components/BottomNav';
 import { UpdatePrompt } from './components/UpdatePrompt';
@@ -8,6 +9,12 @@ import ProgramsPage from './pages/Programs';
 import ImportProgramPage from './pages/ImportProgram';
 import SettingsPage from './pages/Settings';
 import WorkoutPage, { RestTimerBar } from './pages/Workout';
+
+// Chart-heavy pages load on demand (still precached for offline use).
+const ProgressPage = lazy(() => import('./pages/Progress'));
+const ExerciseStatsPage = lazy(() => import('./pages/ExerciseStats'));
+const WrappedPage = lazy(() => import('./pages/Wrapped'));
+const BodyPage = lazy(() => import('./pages/Body'));
 import { RestTimerProvider } from './lib/restTimer';
 
 export default function App() {
@@ -15,6 +22,7 @@ export default function App() {
     <RestTimerProvider>
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <div className="min-h-dvh pb-24">
+        <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/programs" element={<ProgramsPage />} />
@@ -23,8 +31,13 @@ export default function App() {
           <Route path="/exercises" element={<ExercisesPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/workout/:id" element={<WorkoutPage />} />
+          <Route path="/progress" element={<ProgressPage />} />
+          <Route path="/progress/exercise/:id" element={<ExerciseStatsPage />} />
+          <Route path="/progress/wrapped/:year" element={<WrappedPage />} />
+          <Route path="/body" element={<BodyPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
+        </Suspense>
       </div>
       <FloatingTimer />
       <BottomNav />

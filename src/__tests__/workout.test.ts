@@ -29,7 +29,7 @@ describe('workout flow', () => {
     expect(logs.filter((l) => l.type === 'warmup')).toHaveLength(3); // squat is compound → 5/3/1 warm-ups
     expect(logs.filter((l) => l.type === 'working')).toHaveLength(2);
 
-    for (const l of logs.filter((x) => x.type === 'working')) await completeSet({ ...l, weight: 100, reps: 8, rpe: 8 }, 'epley');
+    for (const l of logs.filter((x) => x.type === 'working')) await completeSet({ ...l, weight: 100, reps: 8, rpe: 8 }, { e1rmFormula: 'epley' });
     const res = await finishWorkout(id);
     expect(res.advancedToWeek).toBe(1); // only day of week 1 done → week 2
     logs = await db.setLogs.where('workoutId').equals(id).toArray();

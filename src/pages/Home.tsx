@@ -2,7 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { CalendarRange, CheckCircle2, ChevronRight, Dumbbell, Play, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { BackupButton } from '../components/BackupButton';
 import { useExerciseMap } from '../components/ExerciseBrowser';
+import { useSettings } from '../db/hooks';
 import { Button, Card, EmptyState, PageHeader, cx } from '../components/ui';
 import { db } from '../db/db';
 import { summarizeSets } from '../lib/program';
@@ -22,6 +24,12 @@ export default function HomePage() {
     async () => (await db.workouts.orderBy('startedAt').reverse().limit(15).toArray()).filter((w) => w.status === 'completed').slice(0, 5),
     [],
   );
+  const settings = useSettings();
+  const needsBackup = useLiveQuery(async () => {
+    const since = settings.lastBackupAt ?? 0;
+    const newer = await db.workouts.where('startedAt').above(since).filter((w) => w.status === 'completed').count();
+    return newer > 0 && Date.now() - since > 7 * 864e5;
+  }, [settings.lastBackupAt]);
   const counts = useLiveQuery(async () => ({ programs: await db.programs.count(), exercises: await db.exercises.count() }), []);
 
   const week = active?.weeks[active.currentWeekIndex];
@@ -55,6 +63,18 @@ export default function HomePage() {
             </div>
             <ChevronRight />
           </Link>
+        )}
+
+        {needsBackup && !inProgress && (
+          <div className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+            <p className="text-sm font-semibold text-amber-200">
+              {settings.lastBackupAt
+                ? `Last backup ${Math.floor((Date.now() - settings.lastBackupAt) / 864e5)} days ago`
+                : 'Your workouts are only on this phone'}
+            </p>
+            <p className="text-xs text-amber-100/70">Save a copy to iCloud Drive / Google Drive so a lost phone doesn't mean lost data.</p>
+            <BackupButton className="w-full" />
+          </div>
         )}
 
         {active === undefined ? null : active && week ? (

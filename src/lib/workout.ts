@@ -7,6 +7,7 @@ import { PLATE_LOADED } from './labels';
 import { smallestJump } from './plates';
 import { swapSlotExercise } from './program';
 import { suggestNext } from './progression';
+import { detectPRs } from './stats';
 import { buildWarmups, resolveTrainingMax } from './warmup';
 
 // ---------------------------------------------------------------- helpers
@@ -250,23 +251,42 @@ export async function swapWorkoutExercise(workoutId: string, weId: string, newEx
 
 // ---------------------------------------------------------------- sets
 
-export async function completeSet(log: SetLog, formula: Settings['e1rmFormula']): Promise<SetLog> {
-  const weight = log.weight || log.suggestedWeight || 0;
-  const reps = log.reps || log.suggestedReps || 0;
-  const done: SetLog = {
-    ...log,
-    weight,
-    reps,
-    completed: true,
-    completedAt: Date.now(),
-    e1rm: log.type === 'warmup' ? undefined : Math.round(e1rm(weight, reps, formula) * 10) / 10 || undefined,
-  };
+/** Earlier completed sets of this exercise since the PR baseline (for PR detection). */
+async function priorSets(log: SetLog, before: number, baseline?: string): Promise<SetLog[]> {
+  const from = baseline ? new Date(`${baseline}T00:00:00`).getTime() : Dexie.minKey;
+  const rows = await db.setLogs
+    .where('[exerciseId+completedAt]')
+    .between([log.exerciseId, from], [log.exerciseId, before], true, false)
+    .toArray();
+  return rows.filter((r) => r.id !== log.id);
+}
+
+/** Recompute e1RM and PR flags for a completed set. */
+export async function withStats(log: SetLog, settings: Pick<Settings, 'e1rmFormula' | 'prBaselineDate'>): Promise<SetLog> {
+  if (!log.completed || log.type === 'warmup') return { ...log, e1rm: undefined, prFlags: undefined };
+  const est = Math.round(e1rm(log.weight, log.reps, settings.e1rmFormula) * 10) / 10 || undefined;
+  const prior = await priorSets(log, log.completedAt ?? Date.now(), settings.prBaselineDate);
+  const flags = detectPRs({ weight: log.weight, reps: log.reps, e1rm: est }, prior);
+  return { ...log, e1rm: est, prFlags: flags.length ? flags : undefined };
+}
+
+export async function completeSet(log: SetLog, settings: Pick<Settings, 'e1rmFormula' | 'prBaselineDate'>): Promise<SetLog> {
+  const done = await withStats(
+    {
+      ...log,
+      weight: log.weight || log.suggestedWeight || 0,
+      reps: log.reps || log.suggestedReps || 0,
+      completed: true,
+      completedAt: Date.now(),
+    },
+    settings,
+  );
   await db.setLogs.put(done);
   return done;
 }
 
 export async function uncompleteSet(log: SetLog): Promise<void> {
-  await db.setLogs.update(log.id, { completed: false, completedAt: undefined, e1rm: undefined });
+  await db.setLogs.update(log.id, { completed: false, completedAt: undefined, e1rm: undefined, prFlags: undefined });
 }
 
 export async function addSet(workoutId: string, weId: string, type: SetLog['type'] = 'working', afterId?: string): Promise<void> {

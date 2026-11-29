@@ -42,6 +42,17 @@ Backups (Settings → Export JSON) contain every table, with photos inlined as b
 
 An in-app AI chat was prototyped and dropped: the copy-to-any-chat flow covers it with no key or cost.
 
+## Progress, PRs and body tracking
+
+- **PRs** are detected when a set is ticked (heaviest weight, rep PR at that weight or heavier, best e1RM) against history since the optional PR baseline date. A first session never counts as a PR.
+- **Progress** tab: weekly recap (workouts, time, tonnage, PR sets, week streak), 12-week tonnage, per-exercise charts (e1RM / top set / volume), records, rep maxes, history, and a yearly **Wrapped**.
+- **Body** tab: bodyweight with a 7-day moving average; progress photos (resized on device) with 2-4 photo comparison.
+- Chart colours (`src/components/charts.tsx`) were checked with a palette validator against the dark chart surface.
+
+## Backups
+
+Data lives in the browser's storage on the phone and survives battery death, but not losing the phone. After each workout (and via a Home reminder when the last backup is over 7 days old), **Back up now** opens the share sheet. Choose *Save to Files → iCloud Drive* (or Google Drive / email). The post-workout backup skips photos to stay small; **Settings → Back up now** includes them. Restore with **Settings → Import JSON**.
+
 ## Decisions log
 
 - Default unit: **kg**.

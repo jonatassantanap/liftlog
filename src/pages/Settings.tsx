@@ -382,6 +382,7 @@ function AISection({ s }: { s: Settings }) {
 }
 
 function BackupSection() {
+  const s = useSettings();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -428,7 +429,7 @@ function BackupSection() {
     <Section title="Data & backup">
       <div className="grid grid-cols-2 gap-2">
         <Button variant="primary" disabled={busy} onClick={onExport}>
-          <Download size={18} /> Export JSON
+          <Download size={18} /> Back up now
         </Button>
         <Button disabled={busy} onClick={() => fileRef.current?.click()}>
           <Upload size={18} /> Import JSON
@@ -444,7 +445,12 @@ function BackupSection() {
       <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
         <Toggle label="Include photos" checked={includePhotos} onChange={setIncludePhotos} />
         <Toggle label="Include API key" checked={includeKey} onChange={setIncludeKey} />
+        <Toggle label="Offer a backup after each workout" checked={s.backupAfterWorkout} onChange={(v) => updateSettings({ backupAfterWorkout: v })} />
       </div>
+      <p className="text-xs text-muted">
+        Last backup: {s.lastBackupAt ? new Date(s.lastBackupAt).toLocaleString() : 'never'}. On iPhone, choose <b>Save to Files → iCloud Drive</b> so the
+        copy survives losing the phone. To restore on a new phone, install LiftLog and use Import JSON.
+      </p>
       {msg && <p className="text-sm text-accent">{msg}</p>}
       <div className="flex items-center gap-2 rounded-xl bg-bg p-3 text-xs text-muted">
         <HardDrive size={16} className="shrink-0" />

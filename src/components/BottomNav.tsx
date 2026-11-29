@@ -1,11 +1,12 @@
-import { CalendarRange, Dumbbell, House, Settings } from 'lucide-react';
+import { CalendarRange, ChartLine, House, PersonStanding, Settings } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cx } from './ui';
 
 const TABS = [
   { to: '/', label: 'Home', icon: House, end: true },
   { to: '/programs', label: 'Programs', icon: CalendarRange },
-  { to: '/exercises', label: 'Exercises', icon: Dumbbell },
+  { to: '/progress', label: 'Progress', icon: ChartLine },
+  { to: '/body', label: 'Body', icon: PersonStanding },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 

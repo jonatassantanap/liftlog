@@ -11,18 +11,21 @@ import {
   Repeat,
   Timer,
   Trash2,
+  Trophy,
+  LineChart,
   Weight,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ExercisePickerModal, useExerciseMap } from '../components/ExerciseBrowser';
+import { BackupButton } from '../components/BackupButton';
 import { PlateCalculatorModal } from '../components/PlateCalculator';
 import { Button, Card, Field, IconButton, Modal, NumberInput, cx } from '../components/ui';
 import { db } from '../db/db';
 import { useSettings } from '../db/hooks';
 import type { Exercise, SetLog, Settings, Workout, WorkoutExercise } from '../db/types';
-import { e1rm, rirLabel } from '../lib/e1rm';
+import { rirLabel } from '../lib/e1rm';
 import { PLATE_LOADED } from '../lib/labels';
 import { ensureNotificationPermission, fmtClock, unlockAudio, useRestTimer } from '../lib/restTimer';
 import {
@@ -38,7 +41,9 @@ import {
   removeExerciseFromWorkout,
   swapWorkoutExercise,
   uncompleteSet,
+  withStats,
 } from '../lib/workout';
+import { PR_LABEL } from '../lib/stats';
 
 const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
@@ -94,6 +99,7 @@ export default function WorkoutPage() {
   const [adding, setAdding] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [advancedMsg, setAdvancedMsg] = useState('');
+  const [justFinished, setJustFinished] = useState(false);
   const active = workout?.status === 'active';
   useWakeLock(active);
   const now = useNow();
@@ -143,7 +149,8 @@ export default function WorkoutPage() {
     unlockAudio();
     void ensureNotificationPermission();
     navigator.vibrate?.(30);
-    await completeSet(log, settings.e1rmFormula);
+    const done = await completeSet(log, settings);
+    if (done.prFlags?.length) navigator.vibrate?.([60, 60, 60, 60, 160]);
     if (active) restAfter(we, log);
   };
 
@@ -186,7 +193,17 @@ export default function WorkoutPage() {
         {advancedMsg && (
           <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm text-accent">{advancedMsg}</div>
         )}
-        {!active && !advancedMsg && (
+        {justFinished && settings.backupAfterWorkout && (
+          <div className="space-y-2 rounded-xl border border-line bg-surface p-3">
+            <p className="text-sm font-semibold">Workout saved on this phone.</p>
+            <p className="text-xs text-muted">
+              Keep a copy off the phone in case it's lost: tap below and choose <b>Save to Files → iCloud Drive</b> (or Google Drive, or
+              email it to yourself).
+            </p>
+            <BackupButton className="w-full" />
+          </div>
+        )}
+        {!active && !advancedMsg && !justFinished && (
           <div className="rounded-xl border border-line/60 bg-surface p-3 text-sm text-muted">
             This workout is finished. You can still correct weights and reps.
           </div>
@@ -253,6 +270,7 @@ export default function WorkoutPage() {
                 timer.stop();
                 const { advancedToWeek } = await finishWorkout(workout.id);
                 setFinishing(false);
+                setJustFinished(true);
                 if (advancedToWeek != null) setAdvancedMsg(`Week complete! Your program moves on to week ${advancedToWeek + 1}.`);
                 window.scrollTo({ top: 0 });
               }}
@@ -442,6 +460,13 @@ function ExerciseCard({
           <Button className="justify-start" onClick={() => (setMenu(false), setSwapPick(true))}>
             <Repeat size={18} /> Swap exercise
           </Button>
+          {ex && (
+            <Link to={`/progress/exercise/${ex.id}`}>
+              <Button className="w-full justify-start">
+                <LineChart size={18} /> History & charts
+              </Button>
+            </Link>
+          )}
           {plateLoaded && (
             <Button className="justify-start" onClick={() => (setMenu(false), setPlates(true))}>
               <Weight size={18} /> Plate calculator
@@ -574,10 +599,10 @@ function SetRow({
     if (focus !== 'r') setR(log.reps ? String(log.reps) : '');
   }, [log.reps, focus]);
 
-  const save = (patch: Partial<SetLog>) => {
+  const save = async (patch: Partial<SetLog>) => {
     const next = { ...log, ...patch };
-    if (next.completed && next.type !== 'warmup') next.e1rm = Math.round(e1rm(next.weight, next.reps, settings.e1rmFormula) * 10) / 10 || undefined;
-    return db.setLogs.put(next);
+    // Editing a finished set re-checks its e1RM and PR flags.
+    return db.setLogs.put(next.completed ? await withStats(next, settings) : next);
   };
 
   const rir = settings.intensityDisplay === 'rir';
@@ -622,7 +647,13 @@ function SetRow({
         <span className="block truncate text-[12px] text-zinc-300 tabular-nums">
           {prev ? `${prev.weight}×${prev.reps}${prev.rpe != null ? ` @${rir ? 10 - prev.rpe : prev.rpe}` : ''}` : '—'}
         </span>
-        {target && <span className="block truncate text-[10px] text-zinc-500">{target}</span>}
+        {log.prFlags?.length ? (
+          <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-1.5 text-[10px] font-black uppercase text-amber-950" title={log.prFlags.map((f) => PR_LABEL[f]).join(', ')}>
+            <Trophy size={10} strokeWidth={3} /> {log.prFlags.includes('e1rm') ? 'e1RM PR' : log.prFlags.includes('weight') ? 'Heaviest' : 'Rep PR'}
+          </span>
+        ) : (
+          target && <span className="block truncate text-[10px] text-zinc-500">{target}</span>
+        )}
       </button>
 
       <input

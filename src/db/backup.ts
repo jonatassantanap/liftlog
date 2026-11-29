@@ -90,17 +90,57 @@ export async function exportBackup({ includePhotos = true, stripApiKey = true }:
   };
 }
 
-export async function downloadBackup(opts?: ExportOptions) {
+/** Build the backup as a file (not yet saved anywhere). */
+export async function backupFile(opts?: ExportOptions): Promise<File> {
   const data = await exportBackup(opts);
-  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
+  const d = new Date();
+  const stamp = `${d.toISOString().slice(0, 10)}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+  return new File([JSON.stringify(data)], `liftlog-backup-${stamp}.json`, { type: 'application/json' });
+}
+
+function download(file: File) {
+  const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `liftlog-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = file.name;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export const canShareFiles = (file?: File) => {
+  try {
+    return !!navigator.canShare?.({ files: [file ?? new File(['{}'], 'x.json', { type: 'application/json' })] });
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Save a backup off the app: the share sheet (Save to Files / iCloud Drive /
+ * Google Drive / email) where supported, otherwise a download.
+ * Must be called straight from a tap (browsers require a user gesture).
+ * Returns false if the user cancelled.
+ */
+export async function saveBackupFile(file: File): Promise<boolean> {
+  if (canShareFiles(file)) {
+    try {
+      await navigator.share({ files: [file], title: 'LiftLog backup' });
+    } catch (e) {
+      if ((e as DOMException).name === 'AbortError') return false;
+      download(file); // share refused (e.g. gesture expired) → download instead
+    }
+  } else {
+    download(file);
+  }
+  const s = await db.settings.get('app');
+  if (s) await db.settings.put({ ...s, lastBackupAt: Date.now() });
+  return true;
+}
+
+export async function downloadBackup(opts?: ExportOptions) {
+  return saveBackupFile(await backupFile(opts));
 }
 
 export function parseBackup(json: unknown): Backup {

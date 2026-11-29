@@ -1,4 +1,5 @@
-import { Archive, ArchiveRestore, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { ExerciseBrowser } from '../components/ExerciseBrowser';
 import { ExerciseFormModal } from '../components/ExerciseForm';
@@ -32,7 +33,12 @@ export default function ExercisesPage() {
   return (
     <>
       <PageHeader
-        title="Exercises"
+        left={
+          <Link to="/progress" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Back">
+            <ArrowLeft size={20} />
+          </Link>
+        }
+        title="Exercise library"
         right={
           <IconButton label={showArchived ? 'Hide archived' : 'Show archived'} onClick={() => setShowArchived((v) => !v)}>
             {showArchived ? <ArchiveRestore size={20} className="text-accent" /> : <Archive size={20} />}

@@ -132,6 +132,7 @@ export function defaultSettings(): Settings {
     intensityDisplay: 'rpe',
     restTimerSound: true,
     restTimerVibrate: true,
+    backupAfterWorkout: true,
     ai: { provider: 'anthropic', apiKey: '', model: 'claude-opus-5-5' },
   };
 }
