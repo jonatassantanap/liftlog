@@ -582,7 +582,9 @@ function SetRow({
 
   const rir = settings.intensityDisplay === 'rir';
   const target =
-    log.targetRepMin != null
+    log.type === 'amrap'
+      ? `${log.targetRepMin && log.targetRepMin > 1 ? `${log.targetRepMin}+` : 'AMRAP'}${log.targetRpe != null ? ` @${log.targetRpe}` : ''}`
+      : log.targetRepMin != null
       ? `${log.targetRepMin === log.targetRepMax ? log.targetRepMin : `${log.targetRepMin}–${log.targetRepMax}`}${log.targetRpe != null ? ` @${rir ? `${10 - log.targetRpe} RIR` : log.targetRpe}` : ''}`
       : log.type === 'warmup' && log.warmupPercent != null
         ? `${log.warmupPercent}%`

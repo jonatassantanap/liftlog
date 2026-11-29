@@ -32,6 +32,10 @@ Cross-week identity: `dayKey` and `slotKey` stay the same for "the same day or e
 
 Backups (Settings → Export JSON) contain every table, with photos inlined as base64. The API key is excluded by default.
 
+## Program import / export (no API key)
+
+**Programs → Import → Copy instructions**, paste them into any AI chat, then upload or paste its reply. Programs export to the same Markdown format (**⋯ → Export as file**), or with **⋯ → Copy for an AI to edit** you can ask a chat to modify one. See [docs/PROGRAM_FORMAT.md](docs/PROGRAM_FORMAT.md).
+
 ## Decisions log
 
 - Default unit: **kg**.

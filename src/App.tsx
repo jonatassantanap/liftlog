@@ -5,6 +5,7 @@ import ExercisesPage from './pages/Exercises';
 import HomePage from './pages/Home';
 import ProgramBuilderPage from './pages/ProgramBuilder';
 import ProgramsPage from './pages/Programs';
+import ImportProgramPage from './pages/ImportProgram';
 import SettingsPage from './pages/Settings';
 import WorkoutPage, { RestTimerBar } from './pages/Workout';
 import { RestTimerProvider } from './lib/restTimer';
@@ -17,6 +18,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/programs" element={<ProgramsPage />} />
+          <Route path="/programs/import" element={<ImportProgramPage />} />
           <Route path="/programs/:id" element={<ProgramBuilderPage />} />
           <Route path="/exercises" element={<ExercisesPage />} />
           <Route path="/settings" element={<SettingsPage />} />

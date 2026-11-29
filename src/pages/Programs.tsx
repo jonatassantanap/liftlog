@@ -1,5 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Archive, CalendarRange, CheckCircle2, Copy, MoreVertical, Plus, Trash2 } from 'lucide-react';
+import { Archive, CalendarRange, CheckCircle2, Copy, Download, FileUp, MoreVertical, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { useExerciseMap, useExercises } from '../components/ExerciseBrowser';
+import { useSettings } from '../db/hooks';
+import { buildAIInstructions, copyText, downloadText, fileSafe, programToMarkdown } from '../lib/programExport';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, EmptyState, Field, IconButton, Input, Modal, NumberInput, PageHeader, cx } from '../components/ui';
@@ -31,6 +34,9 @@ export default function ProgramsPage() {
   const [menuFor, setMenuFor] = useState<Program | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const navigate = useNavigate();
+  const exMap = useExerciseMap();
+  const library = useExercises();
+  const settings = useSettings();
 
   const visible = (programs ?? []).filter((p) => showArchived || p.status !== 'archived');
   const archivedCount = (programs ?? []).filter((p) => p.status === 'archived').length;
@@ -47,9 +53,14 @@ export default function ProgramsPage() {
       <PageHeader
         title="Programs"
         right={
-          <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-            <Plus size={16} /> New
-          </Button>
+          <>
+            <Button size="sm" onClick={() => navigate('/programs/import')}>
+              <FileUp size={16} /> Import
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+              <Plus size={16} /> New
+            </Button>
+          </>
         }
       />
       <main className="mx-auto max-w-2xl space-y-3 px-4 py-4">
@@ -59,9 +70,14 @@ export default function ProgramsPage() {
             title="No programs yet"
             body="Build a multi-week mesocycle with your own split, rep ranges and RPE targets."
             action={
-              <Button variant="primary" onClick={() => setCreating(true)}>
-                <Plus size={18} /> Create program
-              </Button>
+              <div className="flex flex-col gap-2">
+                <Button variant="primary" onClick={() => setCreating(true)}>
+                  <Plus size={18} /> Create program
+                </Button>
+                <Button onClick={() => navigate('/programs/import')}>
+                  <Sparkles size={18} /> Import from an AI chat
+                </Button>
+              </div>
             }
           />
         )}
@@ -117,6 +133,25 @@ export default function ProgramsPage() {
             )}
             <Button className="justify-start" onClick={() => fork(menuFor)}>
               <Copy size={18} /> Duplicate / fork for next block
+            </Button>
+            <Button
+              className="justify-start"
+              onClick={() => {
+                downloadText(`${fileSafe(menuFor.name)}.md`, programToMarkdown(menuFor, exMap));
+                setMenuFor(null);
+              }}
+            >
+              <Download size={18} /> Export as file (.md)
+            </Button>
+            <Button
+              className="justify-start"
+              onClick={async () => {
+                const ok = await copyText(buildAIInstructions(library ?? [], settings.unit, programToMarkdown(menuFor, exMap)));
+                setMenuFor(null);
+                if (ok) alert('Copied! Paste it into an AI chat, describe the changes you want, then import its reply.');
+              }}
+            >
+              <Sparkles size={18} /> Copy for an AI to edit
             </Button>
             <Button
               className="justify-start"

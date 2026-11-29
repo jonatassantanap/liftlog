@@ -248,8 +248,9 @@ export function summarizeSets(sets: SetPrescription[]): string {
   const working = sets.filter((s) => s.type !== 'warmup');
   if (!working.length) return 'No working sets';
   const first = working[0];
-  const same = working.every((s) => s.repMin === first.repMin && s.repMax === first.repMax && s.targetRpe === first.targetRpe);
-  const reps = (s: SetPrescription) => (s.repMin === s.repMax ? `${s.repMin}` : `${s.repMin}–${s.repMax}`);
+  const same = working.every((s) => s.type === first.type && s.repMin === first.repMin && s.repMax === first.repMax && s.targetRpe === first.targetRpe);
+  const reps = (s: SetPrescription) =>
+    s.type === 'amrap' ? (s.repMin > 1 ? `${s.repMin}+` : 'AMRAP') : s.repMin === s.repMax ? `${s.repMin}` : `${s.repMin}–${s.repMax}`;
   if (same) {
     const rpe = first.targetRpe != null ? ` @${first.targetRpe}` : '';
     const pct = first.percent1RM != null ? ` · ${first.percent1RM}%` : '';
