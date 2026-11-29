@@ -1,29 +1,18 @@
-import { AlertTriangle, ArrowLeft, Bot, Check, ClipboardCopy, FileSpreadsheet, FileUp, Info, Loader2, Plus, Search, Share2, Sparkles, Wand2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bot, Check, ClipboardCopy, FileSpreadsheet, FileUp, Info, Loader2, Share2, Sparkles, Wand2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { aiErrorMessage, extractProgram, MAX_SOURCE_CHARS, spreadsheetToText } from '../lib/ai';
-import { ExercisePickerModal, useExercises } from '../components/ExerciseBrowser';
-import { Button, Card, Field, Input, Modal, PageHeader, cx } from '../components/ui';
+import { useExercises } from '../components/ExerciseBrowser';
+import { buildMatchRows, ExerciseMatchList, resolveRows, type MatchRow } from '../components/ExerciseMatchReview';
+import { Button, Card, Field, Input, Modal, PageHeader } from '../components/ui';
 import { db } from '../db/db';
 import { useSettings } from '../db/hooks';
 import type { Exercise } from '../db/types';
-import { draftExercise, matchExercise, type MatchStatus } from '../lib/exerciseMatch';
-import { uid } from '../lib/id';
-import { MUSCLE_LABEL } from '../lib/labels';
 import { summarizeSets } from '../lib/program';
 import { buildAIInstructions, copyText } from '../lib/programExport';
 import { buildProgram, parseProgramText, ProgramFormatError, referencedExercises, type ProgramFile } from '../lib/programFormat';
 
-type Resolution = { kind: 'existing'; id: string; status: MatchStatus } | { kind: 'new' };
-
-interface Row {
-  name: string;
-  fileId?: string;
-  resolution: Resolution;
-  /** Original automatic match, so the user can go back to it. */
-  suggestedId?: string;
-  suggestedStatus: MatchStatus;
-}
+type Row = MatchRow;
 
 export default function ImportProgramPage() {
   const navigate = useNavigate();
@@ -49,18 +38,7 @@ export default function ImportProgramPage() {
   /** Show the review screen for a parsed program. */
   const review = (f: ProgramFile, aiNotes: string[] = []) => {
     if (!library) return;
-    setRows(
-        referencedExercises(f).map(({ name: n, id }) => {
-          const m = matchExercise(n, library, id);
-          return {
-            name: n,
-            fileId: id,
-            suggestedId: m.exerciseId,
-            suggestedStatus: m.status,
-            resolution: m.exerciseId ? { kind: 'existing', id: m.exerciseId, status: m.status } : { kind: 'new' },
-          };
-        }),
-      );
+    setRows(buildMatchRows(referencedExercises(f), library));
     setName(f.name);
     setNotes(aiNotes);
     setFile(f);
@@ -338,20 +316,8 @@ export default function ImportProgramPage() {
 // ---------------------------------------------------------------- saving
 
 async function saveImport(file: ProgramFile, rows: Row[], name: string, unit: 'kg' | 'lb'): Promise<string> {
-  const ids = new Map<string, string>();
-  const now = Date.now();
-  const created: Exercise[] = [];
-  for (const r of rows) {
-    if (r.resolution.kind === 'existing') {
-      ids.set(r.name.toLowerCase(), r.resolution.id);
-      continue;
-    }
-    const hint = file.newExercises?.find((n) => n.name.trim().toLowerCase() === r.name.toLowerCase());
-    const ex: Exercise = { ...draftExercise(r.name, hint), id: `custom_${uid()}`, createdAt: now, updatedAt: now };
-    created.push(ex);
-    ids.set(r.name.toLowerCase(), ex.id);
-  }
-  const { program } = buildProgram(file, (n) => ids.get(n.trim().toLowerCase())!, unit);
+  const { resolve, created } = resolveRows(rows, (n) => file.newExercises?.find((x) => x.name.trim().toLowerCase() === n.toLowerCase()));
+  const { program } = buildProgram(file, resolve, unit);
   program.name = name.trim() || file.name;
   await db.transaction('rw', db.exercises, db.programs, async () => {
     if (created.length) await db.exercises.bulkAdd(created);
@@ -361,20 +327,6 @@ async function saveImport(file: ProgramFile, rows: Row[], name: string, unit: 'k
 }
 
 // ---------------------------------------------------------------- review screen
-
-const STATUS_UI: Record<string, { label: string; cls: string }> = {
-  exact: { label: 'Match', cls: 'bg-accent/15 text-accent' },
-  alias: { label: 'Match', cls: 'bg-accent/15 text-accent' },
-  fuzzy: { label: 'Check', cls: 'bg-amber-500/15 text-amber-400' },
-  picked: { label: 'Chosen', cls: 'bg-sky-500/15 text-sky-400' },
-  new: { label: 'New', cls: 'bg-fuchsia-500/15 text-fuchsia-400' },
-};
-
-function rowState(r: Row): keyof typeof STATUS_UI {
-  if (r.resolution.kind === 'new') return 'new';
-  if (r.resolution.id !== r.suggestedId) return 'picked';
-  return r.resolution.status === 'fuzzy' ? 'fuzzy' : r.resolution.status === 'alias' ? 'alias' : 'exact';
-}
 
 function Review(props: {
   file: ProgramFile;
@@ -390,8 +342,7 @@ function Review(props: {
   onSave: () => void;
 }) {
   const { file, rows, setRows, library } = props;
-  const [editing, setEditing] = useState<Row | null>(null);
-  const [picking, setPicking] = useState<Row | null>(null);
+  const hintFor = (n: string) => file.newExercises?.find((x) => x.name.trim().toLowerCase() === n.toLowerCase());
   const byId = useMemo(() => new Map(library.map((e) => [e.id, e])), [library]);
 
   // Build a preview using the current resolutions (new exercises keep their file name).
@@ -401,10 +352,6 @@ function Review(props: {
   }, [file, rows, props.unit]);
   const display = (id: string) => (id.startsWith('new:') ? id.slice(4) : (byId.get(id)?.name ?? id));
 
-  const setResolution = (row: Row, resolution: Resolution) => setRows(rows.map((r) => (r.name === row.name ? { ...r, resolution } : r)));
-
-  const needsLook = rows.filter((r) => ['fuzzy', 'new'].includes(rowState(r)));
-  const sorted = [...rows].sort((a, b) => Number(['fuzzy', 'new'].includes(rowState(b))) - Number(['fuzzy', 'new'].includes(rowState(a))));
   const w1 = preview.program.weeks[0];
   const deloads = preview.program.weeks.map((w, i) => (w.isDeload ? i + 1 : 0)).filter(Boolean);
 
@@ -454,32 +401,7 @@ function Review(props: {
           ))}
         </Card>
 
-        <section className="space-y-2">
-          <div className="flex items-baseline justify-between px-1">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-300">Exercises</h2>
-            <span className={cx('text-xs', needsLook.length ? 'text-amber-400' : 'text-muted')}>
-              {needsLook.length ? `${needsLook.length} to check` : 'All matched'}
-            </span>
-          </div>
-          <ul className="divide-y divide-line/50 overflow-hidden rounded-2xl border border-line/60 bg-surface">
-            {sorted.map((r) => {
-              const st = rowState(r);
-              const target = r.resolution.kind === 'existing' ? byId.get(r.resolution.id)?.name : `Create “${r.name}”`;
-              return (
-                <li key={r.name}>
-                  <button type="button" onClick={() => setEditing(r)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm text-muted">{r.name}</p>
-                      <p className="truncate font-semibold">→ {target}</p>
-                    </div>
-                    <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase', STATUS_UI[st].cls)}>{STATUS_UI[st].label}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="px-1 text-xs text-zinc-500">Tap an exercise to change what it's matched to.</p>
-        </section>
+        <ExerciseMatchList rows={rows} setRows={setRows} library={library} hintFor={hintFor} />
 
         <section className="space-y-2">
           <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Week 1 preview</h2>
@@ -507,53 +429,6 @@ function Review(props: {
         </Button>
       </main>
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.name ?? ''}>
-        {editing && (
-          <div className="grid gap-2">
-            {editing.suggestedId && (
-              <Button
-                className="justify-start"
-                onClick={() => {
-                  setResolution(editing, { kind: 'existing', id: editing.suggestedId!, status: editing.suggestedStatus });
-                  setEditing(null);
-                }}
-              >
-                <Check size={18} /> Use “{byId.get(editing.suggestedId)?.name}”
-              </Button>
-            )}
-            <Button className="justify-start" onClick={() => (setPicking(editing), setEditing(null))}>
-              <Search size={18} /> Pick from my library…
-            </Button>
-            <Button
-              className="justify-start"
-              onClick={() => {
-                setResolution(editing, { kind: 'new' });
-                setEditing(null);
-              }}
-            >
-              <Plus size={18} /> Create new exercise “{editing.name}”
-            </Button>
-            {(() => {
-              const hint = file.newExercises?.find((n) => n.name.trim().toLowerCase() === editing.name.toLowerCase());
-              const d = draftExercise(editing.name, hint);
-              return (
-                <p className="text-xs text-zinc-500">
-                  New exercise would be: {d.equipment.replace('_', ' ')}, {d.mechanic}
-                  {d.primaryMuscles.length ? `, ${d.primaryMuscles.map((m) => MUSCLE_LABEL[m]).join(', ')}` : ''}. You can edit it later in
-                  Exercises.
-                </p>
-              );
-            })()}
-          </div>
-        )}
-      </Modal>
-
-      <ExercisePickerModal
-        open={!!picking}
-        title={`Match “${picking?.name ?? ''}” to…`}
-        onClose={() => setPicking(null)}
-        onPick={(ex) => picking && setResolution(picking, { kind: 'existing', id: ex.id, status: 'exact' })}
-      />
     </>
   );
 }

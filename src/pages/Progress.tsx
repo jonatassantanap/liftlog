@@ -78,7 +78,16 @@ export default function ProgressPage() {
       />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
         {view && data && data.workouts.length === 0 && (
-          <EmptyState icon={<Dumbbell size={48} />} title="No workouts yet" body="Finish your first workout and your recap, PRs and charts appear here." />
+          <EmptyState
+            icon={<Dumbbell size={48} />}
+            title="No workouts yet"
+            body="Finish your first workout and your recap, PRs and charts appear here."
+            action={
+              <Link to="/history/import" className="text-sm text-accent underline">
+                Import history from another app
+              </Link>
+            }
+          />
         )}
 
         {view && data && data.workouts.length > 0 && (

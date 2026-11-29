@@ -183,6 +183,9 @@ export interface Workout {
   startedAt: number;
   endedAt?: number;
   notes?: string;
+  /** Set when this workout came from a history import (lets the import be undone). */
+  importId?: ID;
+  importLabel?: string;
 }
 
 /** One row per logged set; kept flat for fast per-exercise analytics. */

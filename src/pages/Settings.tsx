@@ -1,3 +1,7 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Link } from 'react-router-dom';
+import { exportHistoryCsv, listImports, recomputePRs, undoImport } from '../lib/historyStore';
+import { downloadText } from '../lib/programExport';
 import { Download, Eye, EyeOff, HardDrive, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Field, IconButton, Input, NumberInput, PageHeader, Select, cx } from '../components/ui';
@@ -38,6 +42,13 @@ export default function SettingsPage() {
   const s = useSettings();
   const set = (patch: Partial<Settings>) => updateSettings(patch);
 
+  /** New baseline → re-evaluate saved PR badges across all history. */
+  const changeBaseline = async (date: string | undefined) => {
+    await set({ prBaselineDate: date });
+    const ids = [...new Set((await db.setLogs.toArray()).map((l) => l.exerciseId))];
+    await recomputePRs(ids, { prBaselineDate: date });
+  };
+
   const changeUnit = async (unit: WeightUnit) => {
     if (unit === s.unit) return;
     const logged = await db.setLogs.count();
@@ -76,9 +87,9 @@ export default function SettingsPage() {
           </div>
           <Field group label="PR baseline date" hint="PR badges only consider sets on/after this date. History is never deleted.">
             <div className="flex gap-2">
-              <Input type="date" value={s.prBaselineDate ?? ''} onChange={(e) => set({ prBaselineDate: e.target.value || undefined })} />
+              <Input type="date" value={s.prBaselineDate ?? ''} onChange={(e) => changeBaseline(e.target.value || undefined)} />
               {s.prBaselineDate && (
-                <Button onClick={() => set({ prBaselineDate: undefined })} aria-label="Clear baseline">
+                <Button onClick={() => changeBaseline(undefined)} aria-label="Clear baseline">
                   <X size={16} />
                 </Button>
               )}
@@ -200,6 +211,7 @@ export default function SettingsPage() {
         </Section>
 
         <AISection s={s} />
+        <HistorySection />
         <BackupSection />
       </main>
     </>
@@ -464,6 +476,66 @@ function BackupSection() {
           </Button>
         )}
       </div>
+    </Section>
+  );
+}
+
+function HistorySection() {
+  const imports = useLiveQuery(() => listImports(), []);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Section title="Workout history">
+      <p className="text-xs text-muted">Bring years of workouts from another app (Strong, Hevy, spreadsheets…), or take yours elsewhere.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Link to="/history/import">
+          <Button className="w-full">
+            <Upload size={18} /> Import history
+          </Button>
+        </Link>
+        <Button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              downloadText(`liftlog-history-${new Date().toISOString().slice(0, 10)}.csv`, await exportHistoryCsv(), 'text/csv');
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Download size={18} /> Export CSV
+        </Button>
+      </div>
+      {!!imports?.length && (
+        <ul className="divide-y divide-line/50 rounded-xl bg-bg">
+          {imports.map((i) => (
+            <li key={i.importId} className="flex items-center gap-2 p-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">{i.label}</p>
+                <p className="text-xs text-muted">
+                  {i.workouts} workouts · {new Date(i.from).toLocaleDateString()} – {new Date(i.to).toLocaleDateString()}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={busy}
+                onClick={async () => {
+                  if (!confirm(`Remove the ${i.workouts} workouts from this import? Workouts you logged in LiftLog are not affected.`)) return;
+                  setBusy(true);
+                  try {
+                    await undoImport(i.importId);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Undo
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Section>
   );
 }

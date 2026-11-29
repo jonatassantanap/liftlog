@@ -49,6 +49,10 @@ An in-app AI chat was prototyped and dropped: the copy-to-any-chat flow covers i
 - **Body** tab: bodyweight with a 7-day moving average; progress photos (resized on device) with 2-4 photo comparison.
 - Chart colours (`src/components/charts.tsx`) were checked with a palette validator against the dark chart surface.
 
+## Workout history import
+
+Bring years of logs from other apps: **Settings → Workout history → Import history**. Strong/Hevy/LiftLog CSVs are recognised automatically. For any other file, an AI (any chat, or Claude with a key) only writes a small column *mapping* from the headers and sample rows; LiftLog converts every row locally, so file size isn't limited and numbers aren't retyped by the AI. Reviewable, duplicate-safe, undoable. See [docs/HISTORY_FORMAT.md](docs/HISTORY_FORMAT.md).
+
 ## Backups
 
 Data lives in the browser's storage on the phone and survives battery death, but not losing the phone. After each workout (and via a Home reminder when the last backup is over 7 days old), **Back up now** opens the share sheet. Choose *Save to Files → iCloud Drive* (or Google Drive / email). The post-workout backup skips photos to stay small; **Settings → Back up now** includes them. Restore with **Settings → Import JSON**.

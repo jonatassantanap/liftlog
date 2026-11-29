@@ -194,6 +194,7 @@ export function movingAverage(entries: BodyweightEntry[], days = 7): Array<{ dat
 // ---------------------------------------------------------------- formatting
 
 export function fmtTonnage(kg: number, unit: string): string {
+  if (kg >= 1_000_000) return `${(kg / 1_000_000).toFixed(2)}M ${unit}`;
   if (kg >= 100_000) return `${(kg / 1000).toFixed(0)}k ${unit}`;
   if (kg >= 10_000) return `${(kg / 1000).toFixed(1)}k ${unit}`;
   return `${Math.round(kg).toLocaleString()} ${unit}`;

@@ -242,3 +242,51 @@ export async function spreadsheetToText(file: File): Promise<string> {
   }
   return file.text(); // .csv, .tsv, .txt, .md
 }
+
+// ---------------------------------------------------------------- history mapping
+
+const nstr = () => z.string().nullable();
+
+/** Strict version of the history mapping for structured outputs (every key present, nulls allowed). */
+export const aiHistoryMappingSchema = z.object({
+  columns: z.object({
+    date: z.string(),
+    time: nstr(),
+    workout: nstr(),
+    exercise: z.string(),
+    weight: nstr(),
+    reps: z.string(),
+    rpe: nstr(),
+    rir: nstr(),
+    setOrder: nstr(),
+    setType: nstr(),
+    notes: nstr(),
+    duration: nstr(),
+    endTime: nstr(),
+    unit: nstr(),
+  }),
+  dateFormat: z.enum(['auto', 'DMY', 'MDY', 'YMD', 'unix-seconds', 'unix-ms']),
+  weightUnit: z.enum(['kg', 'lb']),
+  setTypeValues: z.object({ warmup: z.array(z.string()), drop: z.array(z.string()), failure: z.array(z.string()) }),
+  exerciseNames: z.array(z.object({ source: z.string(), liftlog: z.string() })),
+  notes: z.array(z.string()),
+});
+
+/** Ask Claude for a history mapping. `prompt` is the same text a chat user would paste. */
+export async function extractHistoryMapping(ai: Settings['ai'], prompt: string) {
+  const c = await client(ai);
+  const { betaZodOutputFormat } = await import('@anthropic-ai/sdk/helpers/beta/zod');
+  const res = await c.beta.messages.parse({
+    model: ai.model || DEFAULT_MODEL,
+    max_tokens: 16000,
+    betas: BETAS,
+    fallbacks: 'default',
+    output_config: { effort: 'high', format: betaZodOutputFormat(aiHistoryMappingSchema) },
+    system: 'You map workout-log CSV exports onto LiftLog\'s import mapping. Use exact header names from the file. Map exercise names to the exact LiftLog library names only when they are the same movement.',
+    messages: [{ role: 'user', content: prompt }],
+  });
+  if (res.stop_reason === 'refusal') throw new AIError('The AI declined to map this file.');
+  if (res.stop_reason === 'max_tokens') throw new AIError('The answer was cut off. Try again, or use the copy-to-chat option.');
+  if (!res.parsed_output) throw new AIError("The AI's answer didn't fit the mapping format. Try again.");
+  return res.parsed_output;
+}

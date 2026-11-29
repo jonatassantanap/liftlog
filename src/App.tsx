@@ -15,6 +15,7 @@ const ProgressPage = lazy(() => import('./pages/Progress'));
 const ExerciseStatsPage = lazy(() => import('./pages/ExerciseStats'));
 const WrappedPage = lazy(() => import('./pages/Wrapped'));
 const BodyPage = lazy(() => import('./pages/Body'));
+const ImportHistoryPage = lazy(() => import('./pages/ImportHistory'));
 import { RestTimerProvider } from './lib/restTimer';
 
 export default function App() {
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="/progress/exercise/:id" element={<ExerciseStatsPage />} />
           <Route path="/progress/wrapped/:year" element={<WrappedPage />} />
           <Route path="/body" element={<BodyPage />} />
+          <Route path="/history/import" element={<ImportHistoryPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
         </Suspense>

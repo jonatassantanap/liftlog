@@ -185,6 +185,21 @@ export function matchExercise(name: string, library: Exercise[], id?: string): E
   const sameKey = active.find((e) => key(e.name) === k);
   if (sameKey) return { name, status: 'exact', exerciseId: sameKey.id, score: 1 };
 
+  // Other apps often write equipment in brackets: "Bench Press (Barbell)", "Squat (Barbell)".
+  const paren = /^(.*?)\s*\(([^)]+)\)\s*$/.exec(name);
+  if (paren) {
+    const reordered = matchExercise(`${paren[2]} ${paren[1]}`, library);
+    if (reordered.status === 'exact' || reordered.status === 'alias') return { ...reordered, name, status: 'alias' };
+    const bare = matchExercise(paren[1], library);
+    if (bare.status === 'exact' || bare.status === 'alias') {
+      // Confident when the bracket names the same equipment as the library exercise ("Lat Pulldown (Cable)").
+      const eq = library.find((e) => e.id === bare.exerciseId)?.equipment;
+      const bracket = paren[2].toLowerCase();
+      const sameEquipment = !!eq && (bracket.startsWith(eq.replace('_', ' ')) || (eq === 'smith' && bracket.startsWith('smith')) || (eq === 'machine' && /machine|plate loaded|lever/.test(bracket)));
+      return { ...bare, name, status: sameEquipment ? 'alias' : 'fuzzy', score: sameEquipment ? 0.95 : 0.8 };
+    }
+  }
+
   const aliasId = ALIAS_BY_KEY.get(k);
   if (aliasId && library.some((e) => e.id === aliasId)) return { name, status: 'alias', exerciseId: aliasId, score: 0.95 };
 
