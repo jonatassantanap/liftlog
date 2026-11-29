@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowLeft, Bot, Check, CheckCircle2, ClipboardCopy, FileUp, History, Info, Loader2, Share2 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useExercises } from '../components/ExerciseBrowser';
 import { buildMatchRows, ExerciseMatchList, resolveRows, type MatchRow } from '../components/ExerciseMatchReview';
@@ -16,7 +16,7 @@ import {
   type HistoryMapping,
   type ParsedHistory,
 } from '../lib/historyImport';
-import { importHistory, type ImportResult } from '../lib/historyStore';
+import { countSameDayOverlaps, importHistory, type ImportResult } from '../lib/historyStore';
 import { copyText } from '../lib/programExport';
 import { ProgramFormatError } from '../lib/programFormat';
 
@@ -52,6 +52,8 @@ export default function ImportHistoryPage() {
   const [reply, setReply] = useState('');
   const [copied, setCopied] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [overlaps, setOverlaps] = useState(0);
+  const [skipOverlaps, setSkipOverlaps] = useState(true);
 
   const parsed: ParsedHistory | null = useMemo(() => {
     if (!mapping || !table.length) return null;
@@ -61,6 +63,11 @@ export default function ImportHistoryPage() {
       return null;
     }
   }, [mapping, table, fileUnit, settings.unit]);
+
+  // Workouts on days that already have one (e.g. the same sessions logged in two apps).
+  useEffect(() => {
+    if (parsed) countSameDayOverlaps(parsed).then(setOverlaps);
+  }, [parsed]);
 
   const exerciseNames = useMemo(() => {
     if (!table.length) return [];
@@ -150,7 +157,9 @@ export default function ImportHistoryPage() {
     setError('');
     try {
       const { resolve, created } = resolveRows(rows);
-      const r = await importHistory(parsed, resolve, created, `${fileName} · imported ${new Date().toLocaleDateString()}`);
+      const r = await importHistory(parsed, resolve, created, `${fileName} · imported ${new Date().toLocaleDateString()}`, {
+        skipDaysWithWorkouts: overlaps > 0 && skipOverlaps,
+      });
       setResult(r);
       setStep('done');
       window.scrollTo({ top: 0 });
@@ -319,6 +328,19 @@ export default function ImportHistoryPage() {
                   <Info size={16} className="mt-0.5 shrink-0" /> {w}
                 </p>
               ))}
+              {overlaps > 0 && (
+                <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                  <p className="flex gap-2 text-amber-200">
+                    <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+                    {overlaps.toLocaleString()} of these workouts are on days you already have a workout in LiftLog (for example, the same sessions logged in
+                    another app you imported).
+                  </p>
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={skipOverlaps} onChange={(e) => setSkipOverlaps(e.target.checked)} className="h-5 w-5 accent-lime-400" />
+                    Skip those days (recommended if the apps overlap)
+                  </label>
+                </div>
+              )}
               {skippedTotal > 0 && (
                 <details className="text-sm text-muted">
                   <summary>{skippedTotal.toLocaleString()} rows skipped</summary>
@@ -366,7 +388,10 @@ export default function ImportHistoryPage() {
               <Button onClick={() => setStep(detectPreset(table[0]) ? 'pick' : 'map')}>Back</Button>
               <Button variant="primary" size="lg" className="flex-1" disabled={busy === 'import'} onClick={doImport}>
                 {busy === 'import' ? <Loader2 size={20} className="animate-spin" /> : <Check size={20} />}
-                Import {parsed.workouts.length.toLocaleString()} workouts
+                {(() => {
+                  const n = parsed.workouts.length - (skipOverlaps ? overlaps : 0);
+                  return `Import ${n.toLocaleString()} workout${n === 1 ? '' : 's'}`;
+                })()}
               </Button>
             </div>
           </>
@@ -375,7 +400,9 @@ export default function ImportHistoryPage() {
         {step === 'done' && result && (
           <Card className="space-y-3 text-center">
             <CheckCircle2 size={40} className="mx-auto text-accent" />
-            <p className="text-xl font-black">Imported {result.workouts.toLocaleString()} workouts</p>
+            <p className="text-xl font-black">
+              Imported {result.workouts.toLocaleString()} workout{result.workouts === 1 ? '' : 's'}
+            </p>
             <p className="text-sm text-muted">
               {result.sets.toLocaleString()} sets
               {result.duplicates ? ` · ${result.duplicates.toLocaleString()} already in LiftLog (skipped)` : ''}

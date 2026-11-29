@@ -7,6 +7,17 @@ import type { ParsedHistory } from './historyImport';
 import { uid } from './id';
 import type { PRKind } from './stats';
 
+export const localDay = (t: number) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
+
+/** How many parsed workouts fall on a day that already has a completed workout. */
+export async function countSameDayOverlaps(parsed: ParsedHistory): Promise<number> {
+  const days = new Set((await db.workouts.toArray()).filter((w) => w.status === 'completed').map((w) => localDay(w.startedAt)));
+  return parsed.workouts.filter((w) => days.has(localDay(w.startedAt))).length;
+}
+
 export interface ImportResult {
   importId: string;
   workouts: number;
@@ -26,18 +37,20 @@ export async function importHistory(
   resolve: (sourceName: string) => string,
   newExercises: Exercise[],
   label: string,
+  opts: { skipDaysWithWorkouts?: boolean } = {},
 ): Promise<ImportResult> {
   const settings = await getSettings();
   const importId = uid();
   const existing = await db.workouts.toArray();
   const seen = new Set(existing.map((w) => `${Math.round(w.startedAt / 60000)}|${w.name.trim().toLowerCase()}`));
+  const busyDays = new Set(existing.filter((w) => w.status === 'completed').map((w) => localDay(w.startedAt)));
 
   const workouts: Workout[] = [];
   const logs: SetLog[] = [];
   let duplicates = 0;
   for (const pw of parsed.workouts) {
     const k = `${Math.round(pw.startedAt / 60000)}|${pw.name.trim().toLowerCase()}`;
-    if (seen.has(k)) {
+    if (seen.has(k) || (opts.skipDaysWithWorkouts && busyDays.has(localDay(pw.startedAt)))) {
       duplicates++;
       continue;
     }

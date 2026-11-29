@@ -176,6 +176,9 @@ export default function ProgressPage() {
                 ))}
               </ul>
             </section>
+            <Link to="/history/import" className="block py-2 text-center text-sm text-muted underline">
+              Import history from another app
+            </Link>
           </>
         )}
       </main>

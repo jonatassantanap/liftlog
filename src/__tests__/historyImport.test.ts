@@ -159,3 +159,25 @@ describe('writing history', () => {
     expect(await db.setLogs.count()).toBe(0);
   });
 });
+
+describe('overlapping apps', () => {
+  beforeEach(async () => {
+    await db.delete();
+    await db.open();
+  });
+  it('can skip workouts on days that already have one', async () => {
+    const { countSameDayOverlaps } = await import('../lib/historyStore');
+    const resolve = (n: string) => matchExercise(n, lib).exerciseId!;
+    const a = applyMapping(parseCsv('Date,Workout Name,Exercise Name,Set Order,Weight,Reps\n2024-05-01 18:00:00,Push,Bench Press (Barbell),1,100,5\n'), detectPreset(['Date', 'Workout Name', 'Exercise Name', 'Set Order', 'Weight', 'Reps'])!.mapping, 'kg');
+    await importHistory(a, resolve, [], 'boostcamp');
+    const hevy = `"title","start_time","end_time","exercise_title","set_index","set_type","weight_kg","reps"
+"Chest day","1 May 2024, 18:03","1 May 2024, 19:00","Bench Press (Barbell)",0,"normal",100,5
+"Legs","3 May 2024, 18:00","3 May 2024, 19:00","Squat (Barbell)",0,"normal",120,5
+`;
+    const t = parseCsv(hevy);
+    const b = applyMapping(t, detectPreset(t[0])!.mapping, 'kg');
+    expect(await countSameDayOverlaps(b)).toBe(1);
+    const r = await importHistory(b, resolve, [], 'hevy', { skipDaysWithWorkouts: true });
+    expect(r).toMatchObject({ workouts: 1, duplicates: 1 });
+  });
+});
