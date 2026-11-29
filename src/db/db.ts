@@ -133,6 +133,7 @@ export function defaultSettings(): Settings {
     restTimerSound: true,
     restTimerVibrate: true,
     backupAfterWorkout: true,
+    driveAutoBackup: true,
     ai: { provider: 'anthropic', apiKey: '', model: 'claude-opus-5-5' },
   };
 }

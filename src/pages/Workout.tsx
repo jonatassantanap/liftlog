@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowUp,
   Check,
+  CheckCircle2,
   Lightbulb,
   Minus,
   MoreHorizontal,
@@ -13,6 +14,7 @@ import {
   Trash2,
   Trophy,
   LineChart,
+  Loader2,
   Weight,
   X,
 } from 'lucide-react';
@@ -20,6 +22,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ExercisePickerModal, useExerciseMap } from '../components/ExerciseBrowser';
 import { BackupButton } from '../components/BackupButton';
+import { backupToDrive, validToken } from '../lib/googleDrive';
 import { PlateCalculatorModal } from '../components/PlateCalculator';
 import { Button, Card, Field, IconButton, Modal, NumberInput, cx } from '../components/ui';
 import { db } from '../db/db';
@@ -100,6 +103,7 @@ export default function WorkoutPage() {
   const [finishing, setFinishing] = useState(false);
   const [advancedMsg, setAdvancedMsg] = useState('');
   const [justFinished, setJustFinished] = useState(false);
+  const [autoDrive, setAutoDrive] = useState<'' | 'busy' | 'done' | 'failed'>('');
   const active = workout?.status === 'active';
   useWakeLock(active);
   const now = useNow();
@@ -193,12 +197,19 @@ export default function WorkoutPage() {
         {advancedMsg && (
           <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm text-accent">{advancedMsg}</div>
         )}
-        {justFinished && settings.backupAfterWorkout && (
+        {justFinished && autoDrive && autoDrive !== 'failed' && (
+          <div className="flex items-center gap-2 rounded-xl border border-line bg-surface p-3 text-sm">
+            {autoDrive === 'busy' ? <Loader2 size={16} className="animate-spin text-accent" /> : <CheckCircle2 size={16} className="text-accent" />}
+            {autoDrive === 'busy' ? 'Backing up to Google Drive…' : 'Workout saved and backed up to Google Drive.'}
+          </div>
+        )}
+        {justFinished && settings.backupAfterWorkout && (!autoDrive || autoDrive === 'failed') && (
           <div className="space-y-2 rounded-xl border border-line bg-surface p-3">
             <p className="text-sm font-semibold">Workout saved on this phone.</p>
             <p className="text-xs text-muted">
-              Keep a copy off the phone in case it's lost: tap below and choose <b>Save to Files → iCloud Drive</b> (or Google Drive, or
-              email it to yourself).
+              {settings.googleClientId
+                ? 'Keep a copy in your Google Drive in case the phone is lost.'
+                : <>Keep a copy off the phone in case it's lost: tap below and choose <b>Save to Files → iCloud Drive</b> (or Google Drive, or email it to yourself).</>}
             </p>
             <BackupButton className="w-full" />
           </div>
@@ -271,6 +282,13 @@ export default function WorkoutPage() {
                 const { advancedToWeek } = await finishWorkout(workout.id);
                 setFinishing(false);
                 setJustFinished(true);
+                // Signed in to Google Drive → back up right away, no tap needed.
+                if (settings.googleClientId && settings.driveAutoBackup && validToken()) {
+                  setAutoDrive('busy');
+                  backupToDrive()
+                    .then(() => setAutoDrive('done'))
+                    .catch(() => setAutoDrive('failed'));
+                }
                 if (advancedToWeek != null) setAdvancedMsg(`Week complete! Your program moves on to week ${advancedToWeek + 1}.`);
                 window.scrollTo({ top: 0 });
               }}

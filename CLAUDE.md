@@ -25,7 +25,9 @@ Commits: author `jonatassantanap <jonatassantanap@users.noreply.github.com>` (ne
 - **Progression is a suggestion, not autofill.** Suggested weight/reps appear as grey placeholders; tapping ✓ on an empty set uses them; "Use" fills a whole exercise.
 - **Warm-ups:** Wendler 5/3/1 (40/50/60% of training max × 5/5/3), added automatically **only to barbell-type compound lifts**. Training max = saved on the exercise, else 90% of best e1RM (120 days), else from today's working set. Warm-ups round down.
 - **No in-app AI chat** (built, then dropped by the owner). AI is used through "copy instructions → any free AI chat → paste/upload the reply". An Anthropic API key is optional and only lets LiftLog do the same conversions itself.
-- **Backups:** data only lives on the phone. After each finished workout, offer "Back up now" (share sheet → Save to Files/iCloud Drive). Home reminder after 7 days. Silent background backup isn't possible for a web app.
+- **Backups:** data only lives on the phone. After each finished workout, offer a backup; Home reminder after 7 days. Silent background backup isn't possible for a web app.
+  - **Google Drive (owner asked for it):** `src/lib/googleDrive.ts`. OAuth implicit flow by full-page **redirect** (no popups: unreliable in installed iOS web apps), scope `drive.file`, uploads JSON (no photos, ≤5 MB multipart) to a "LiftLog Backups" folder, keeps 30 newest. The owner creates the OAuth client ID in Google Cloud (Settings shows the steps and the exact origin/redirect URI); tokens last ~1 h, then the next backup redirects through Google and finishes on return (`lib/driveReturn.ts` runs before the router). Auto-backup after a workout when signed in. Tested only against a simulated Google in Playwright.
+  - Without Drive: share sheet (Save to Files/iCloud/Drive app) or download.
 - Navigation: Home · Programs · Progress · Body · Settings (exercise library is under Progress → Library).
 
 ## Architecture

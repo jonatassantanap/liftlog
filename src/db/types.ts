@@ -314,5 +314,10 @@ export interface Settings {
   /** Offer a backup after each finished workout. */
   backupAfterWorkout: boolean;
   lastBackupAt?: number;
+  /** OAuth client ID the owner created in Google Cloud (not a secret). */
+  googleClientId?: string;
+  /** Upload to Google Drive automatically after a workout when signed in. */
+  driveAutoBackup: boolean;
+  lastDriveBackupAt?: number;
   ai: AISettings;
 }

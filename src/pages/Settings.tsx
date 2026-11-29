@@ -1,3 +1,4 @@
+import { disconnect as driveDisconnect, redirectUri as driveRedirectUri, startAuth as startDriveAuth, validToken } from '../lib/googleDrive';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
 import { exportHistoryCsv, listImports, recomputePRs, undoImport } from '../lib/historyStore';
@@ -212,6 +213,7 @@ export default function SettingsPage() {
 
         <AISection s={s} />
         <HistorySection />
+        <DriveSection />
         <BackupSection />
       </main>
     </>
@@ -535,6 +537,118 @@ function HistorySection() {
             </li>
           ))}
         </ul>
+      )}
+    </Section>
+  );
+}
+
+function CopyValue({ value }: { value: string }) {
+  const [ok, setOk] = useState(false);
+  return (
+    <span className="flex items-center gap-2 rounded-lg bg-bg px-2 py-1.5">
+      <code className="min-w-0 flex-1 break-all text-[12px] text-zinc-200">{value}</code>
+      <Button
+        size="sm"
+        onClick={async () => {
+          const { copyText } = await import('../lib/programExport');
+          if (await copyText(value)) {
+            setOk(true);
+            setTimeout(() => setOk(false), 2000);
+          }
+        }}
+      >
+        {ok ? 'Copied' : 'Copy'}
+      </Button>
+    </span>
+  );
+}
+
+function DriveSection() {
+  const s = useSettings();
+  const [clientId, setClientId] = useState(s.googleClientId ?? '');
+  const [, force] = useState(0);
+  useEffect(() => setClientId(s.googleClientId ?? ''), [s.googleClientId]);
+  const connected = !!validToken();
+  const origin = location.origin;
+  const redirect = driveRedirectUri();
+  const saveId = (v: string) => updateSettings({ googleClientId: v.trim() || undefined });
+
+  return (
+    <Section title="Google Drive backup">
+      <p className="text-xs text-muted">
+        Back up straight into a <b>LiftLog Backups</b> folder in your Google Drive, automatically after workouts when you're signed in.
+        LiftLog can only see the files it creates there. Google needs a one-time setup (about 10 minutes) because every app that uses Drive
+        needs its own "client ID".
+      </p>
+      <details className="rounded-xl bg-bg p-3 text-sm" open={!s.googleClientId}>
+        <summary className="cursor-pointer font-semibold">One-time setup steps</summary>
+        <ol className="mt-2 list-decimal space-y-2 pl-5 text-zinc-300">
+          <li>
+            On a computer (easier), open <b>console.cloud.google.com</b> and sign in with the Google account whose Drive you want to use.
+            Create a project, e.g. "LiftLog".
+          </li>
+          <li>
+            Search for <b>Google Drive API</b> and click <b>Enable</b>.
+          </li>
+          <li>
+            Open <b>Google Auth Platform</b> (or "OAuth consent screen"). Fill in an app name (LiftLog) and your email. Audience: <b>External</b>,
+            leave it in <b>Testing</b>, and add your own Gmail under <b>Test users</b>.
+          </li>
+          <li>
+            Go to <b>Clients → Create client → Web application</b>. Add:
+            <div className="mt-1 space-y-1">
+              <span className="block text-xs text-muted">Authorized JavaScript origin:</span>
+              <CopyValue value={origin} />
+              <span className="block text-xs text-muted">Authorized redirect URI:</span>
+              <CopyValue value={redirect} />
+            </div>
+          </li>
+          <li>Create it, copy the <b>Client ID</b> (ends in .apps.googleusercontent.com) and paste it below.</li>
+        </ol>
+      </details>
+      <Field label="Google client ID">
+        <Input
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+          onBlur={() => saveId(clientId)}
+          placeholder="1234…apps.googleusercontent.com"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </Field>
+      {clientId.trim() && !/\.apps\.googleusercontent\.com$/.test(clientId.trim()) && (
+        <p className="text-xs text-amber-400">That doesn't look like a Google client ID (it should end in .apps.googleusercontent.com).</p>
+      )}
+      <div className="flex gap-2">
+        <Button
+          variant={connected ? 'secondary' : 'primary'}
+          className="flex-1"
+          disabled={!clientId.trim()}
+          onClick={async () => {
+            await saveId(clientId);
+            startDriveAuth(clientId, 'connect');
+          }}
+        >
+          {connected ? 'Reconnect' : 'Connect Google Drive'}
+        </Button>
+        {connected && (
+          <Button
+            onClick={() => {
+              driveDisconnect();
+              force((n) => n + 1);
+            }}
+          >
+            Disconnect
+          </Button>
+        )}
+      </div>
+      <p className="text-xs text-muted">
+        {connected ? 'Signed in.' : s.googleClientId ? 'Not signed in right now. The next backup will ask Google first.' : ''}{' '}
+        Last Drive backup: {s.lastDriveBackupAt ? new Date(s.lastDriveBackupAt).toLocaleString() : 'never'}. Google sign-ins last about an hour;
+        after that a backup goes through Google again (a quick hop once you've allowed it). LiftLog keeps your 30 newest backups there.
+      </p>
+      {s.googleClientId && (
+        <Toggle label="Back up to Drive automatically after workouts (when signed in)" checked={s.driveAutoBackup} onChange={(v) => updateSettings({ driveAutoBackup: v })} />
       )}
     </Section>
   );

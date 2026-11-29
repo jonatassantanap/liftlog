@@ -17,6 +17,9 @@ const WrappedPage = lazy(() => import('./pages/Wrapped'));
 const BodyPage = lazy(() => import('./pages/Body'));
 const ImportHistoryPage = lazy(() => import('./pages/ImportHistory'));
 import { RestTimerProvider } from './lib/restTimer';
+import { ToastHost, toast } from './components/Toast';
+import { useEffect } from 'react';
+import { driveReturn } from './lib/driveReturn';
 
 export default function App() {
   return (
@@ -42,6 +45,8 @@ export default function App() {
         </Suspense>
       </div>
       <FloatingTimer />
+      <ToastHost />
+      <DriveReturn />
       <BottomNav />
       <UpdatePrompt />
     </BrowserRouter>
@@ -54,4 +59,20 @@ function FloatingTimer() {
   const { pathname } = useLocation();
   if (pathname.startsWith('/workout/')) return null;
   return <RestTimerBar floating />;
+}
+
+/** Finish what the user started before Google sign-in (connect or back up). */
+function DriveReturn() {
+  useEffect(() => {
+    const r = driveReturn;
+    if (!r) return;
+    if (r.error) return void toast(r.error, 'error');
+    if (r.intent === 'connect') return void toast('Google Drive connected.');
+    import('./lib/googleDrive').then(({ backupToDrive }) =>
+      backupToDrive()
+        .then(() => toast('Backed up to Google Drive (LiftLog Backups folder).'))
+        .catch((e: Error) => toast(e.message, 'error')),
+    );
+  }, []);
+  return null;
 }
