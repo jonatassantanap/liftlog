@@ -35,21 +35,51 @@ export function unlockAudio() {
   }
 }
 
+/**
+ * End-of-rest alert: two rounds of three beeps. Louder than a plain sine:
+ * each beep mixes a sine and a triangle wave (more harmonics, easier to hear
+ * over gym noise and on small phone speakers), holds at full level, and goes
+ * through a limiter so it stays loud without crackling.
+ */
 export function playChime() {
   if (!audioCtx) return;
-  const t0 = audioCtx.currentTime;
-  [0, 0.22, 0.44].forEach((offset, i) => {
-    const osc = audioCtx!.createOscillator();
-    const gain = audioCtx!.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = i === 2 ? 1320 : 880;
-    gain.gain.setValueAtTime(0.0001, t0 + offset);
-    gain.gain.exponentialRampToValueAtTime(0.5, t0 + offset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.2);
-    osc.connect(gain).connect(audioCtx!.destination);
-    osc.start(t0 + offset);
-    osc.stop(t0 + offset + 0.22);
-  });
+  const ctx = audioCtx;
+  const t0 = ctx.currentTime + 0.02;
+
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -6;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.1;
+  const master = ctx.createGain();
+  master.gain.value = 1;
+  limiter.connect(master).connect(ctx.destination);
+
+  const beep = (start: number, freq: number, length: number) => {
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.exponentialRampToValueAtTime(1, start + 0.01);
+    env.gain.setValueAtTime(1, start + length - 0.06);
+    env.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    env.connect(limiter);
+    for (const type of ['sine', 'triangle'] as const) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freq;
+      osc.connect(env);
+      osc.start(start);
+      osc.stop(start + length + 0.02);
+    }
+  };
+
+  // Frequencies in the range phone speakers reproduce loudest.
+  const pattern: Array<[number, number, number]> = [
+    [0, 1175, 0.18],
+    [0.26, 1175, 0.18],
+    [0.52, 1760, 0.32],
+  ];
+  for (const round of [0, 1.1]) for (const [at, f, len] of pattern) beep(t0 + round + at, f, len);
 }
 
 // ---------------------------------------------------------------- notifications
