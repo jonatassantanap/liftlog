@@ -133,7 +133,7 @@ export function Bars({
   );
 }
 
-/** Bodyweight: raw weigh-ins as dots + 7-day average as a line (shape + colour + legend). */
+/** Bodyweight: raw weigh-ins as dots + the Sunday–Saturday week average as a stepped line (shape + colour + legend). */
 export function WeightTrend({ data, unit }: { data: Array<{ t: number; weight: number; avg: number }>; unit: string }) {
   const last = data[data.length - 1];
   return (
@@ -143,10 +143,10 @@ export function WeightTrend({ data, unit }: { data: Array<{ t: number; weight: n
           <span className="h-2.5 w-2.5 rounded-full" style={{ background: SERIES.secondary }} /> Pesagem do dia
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded" style={{ background: SERIES.primary }} /> Média de 7 dias
+          <span className="h-0.5 w-4 rounded" style={{ background: SERIES.primary }} /> Média da semana (dom–sáb)
         </span>
       </div>
-      <ChartFrame label="Peso corporal com média de 7 dias">
+      <ChartFrame label="Peso corporal com média de cada semana, de domingo a sábado">
         <ComposedChart data={data} margin={{ top: 12, right: 44, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke={GRID} />
           <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={fmtShortDate} {...axisProps} minTickGap={24} />
@@ -159,7 +159,7 @@ export function WeightTrend({ data, unit }: { data: Array<{ t: number; weight: n
                   title={fmtShortDate(payload[0].payload.t)}
                   rows={[
                     { label: 'Pesagem', value: `${String(payload[0].payload.weight).replace('.', ',')} ${unit}`, color: SERIES.secondary },
-                    { label: 'Média 7 dias', value: `${payload[0].payload.avg.toFixed(1).replace('.', ',')} ${unit}`, color: SERIES.primary },
+                    { label: 'Média da semana', value: `${payload[0].payload.avg.toFixed(1).replace('.', ',')} ${unit}`, color: SERIES.primary },
                   ]}
                 />
               ) : null
@@ -168,7 +168,7 @@ export function WeightTrend({ data, unit }: { data: Array<{ t: number; weight: n
           <Scatter dataKey="weight" fill={SERIES.secondary} shape={(p: { cx?: number; cy?: number }) => <circle cx={p.cx} cy={p.cy} r={4} fill={SERIES.secondary} stroke={SURFACE} strokeWidth={2} />} isAnimationActive={false} />
           <Line
             dataKey="avg"
-            type="monotone"
+            type="stepAfter"
             stroke={SERIES.primary}
             strokeWidth={2}
             dot={false}

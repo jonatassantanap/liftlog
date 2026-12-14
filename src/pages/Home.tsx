@@ -6,6 +6,7 @@ import { BackupButton } from '../components/BackupButton';
 import { useExerciseMap } from '../components/ExerciseBrowser';
 import { useSettings } from '../db/hooks';
 import { Button, Card, EmptyState, PageHeader, cx } from '../components/ui';
+import { SettingsButton } from '../components/BottomNav';
 import { db } from '../db/db';
 import { summarizeSets } from '../lib/program';
 import { useDay } from '../db/nutritionStore';
@@ -56,7 +57,7 @@ export default function HomePage() {
 
   return (
     <>
-      <PageHeader title="HealthLog" />
+      <PageHeader title="Treino" right={<SettingsButton />} />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
         {inProgress && (
           <Link to={`/workout/${inProgress.id}`} className="flex items-center gap-3 rounded-2xl bg-accent p-4 text-accent-ink">

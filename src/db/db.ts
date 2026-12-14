@@ -5,6 +5,7 @@ import type {
   AIConversation,
   BodyweightEntry,
   BurnEntry,
+  DayClosure,
   Exercise,
   Food,
   FoodEntry,
@@ -29,6 +30,7 @@ export class LiftLogDB extends Dexie {
   foods!: EntityTable<Food, 'id'>;
   foodEntries!: EntityTable<FoodEntry, 'id'>;
   burns!: EntityTable<BurnEntry, 'id'>;
+  dayClosures!: EntityTable<DayClosure, 'date'>;
 
   constructor(name = 'liftlog') {
     super(name);
@@ -97,6 +99,9 @@ export class LiftLogDB extends Dexie {
           if (st.nutrition && !st.nutrition.goal) st.nutrition.goal = defaultNutrition().goal;
         });
     });
+
+    // v6: closed food-diary days with frozen energy settings (the calorie "cofrinho").
+    this.version(6).stores({ dayClosures: 'date' });
 
     this.on('populate', (tx) => {
       tx.table('exercises').bulkAdd(seedExercises());

@@ -1,9 +1,9 @@
 import { disconnect as driveDisconnect, redirectUri as driveRedirectUri, startAuth as startDriveAuth, validToken } from '../lib/googleDrive';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { exportHistoryCsv, listImports, recomputePRs, undoImport } from '../lib/historyStore';
 import { downloadText } from '../lib/programExport';
-import { Download, Eye, EyeOff, HardDrive, Plus, Trash2, Upload, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Eye, EyeOff, Flame, HardDrive, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Field, IconButton, Input, NumberInput, PageHeader, Section, Segmented, Select, Toggle, cx } from '../components/ui';
 import { downloadBackup, importBackup } from '../db/backup';
@@ -41,6 +41,7 @@ const KG_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25].map((weight) => ({ weight, coun
 
 export default function SettingsPage() {
   const s = useSettings();
+  const navigate = useNavigate();
   const set = (patch: Partial<Settings>) => updateSettings(patch);
 
   /** New baseline → re-evaluate saved PR badges across all history. */
@@ -66,8 +67,23 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Ajustes" />
+      <PageHeader
+        title="Ajustes"
+        left={
+          <IconButton label="Voltar" className="-ml-2" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}>
+            <ChevronLeft size={22} />
+          </IconButton>
+        }
+      />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
+        <Link to="/nutrition/gasto" className="flex items-center gap-3 rounded-2xl border border-line/60 bg-surface p-4">
+          <Flame size={20} className="shrink-0 text-accent" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Nutrição: TMB, atividade e TEF</span>
+            <span className="block text-xs text-muted">O gasto energético usado no balanço do dia</span>
+          </span>
+          <ChevronRight size={18} className="text-zinc-600" />
+        </Link>
         <Section title="Treino">
           <div className="grid grid-cols-2 gap-3">
             <Field group label="Unidade">

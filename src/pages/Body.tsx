@@ -2,14 +2,16 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Camera, Check, Columns2, ImagePlus, Loader2, Scale, Trash2, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { WeightTrend } from '../components/charts';
+import { SettingsButton } from '../components/BottomNav';
 import { Button, Card, Chip, DecimalInput, EmptyState, Field, IconButton, Input, Modal, NumberInput, PageHeader, Select, cx } from '../components/ui';
 import { fmtNum, fmtSigned, parseNum, toField } from '../lib/num';
 import { db } from '../db/db';
 import { useSettings } from '../db/hooks';
-import type { BodyweightEntry, PhotoPose, ProgressPhoto } from '../db/types';
+import type { PhotoPose, ProgressPhoto } from '../db/types';
 import { uid } from '../lib/id';
 import { resizeImage, useObjectUrl } from '../lib/images';
-import { DAY, isoDate, movingAverage, parseIsoDate } from '../lib/stats';
+import { DAY, isoDate, parseIsoDate } from '../lib/stats';
+import { weekLabel, weeklyWeightBlocks } from '../lib/weeks';
 
 const POSES: PhotoPose[] = ['front', 'side', 'back', 'other'];
 const POSE_LABEL: Record<PhotoPose, string> = { front: 'Frente', side: 'Lado', back: 'Costas', other: 'Outra' };
@@ -19,7 +21,7 @@ export default function BodyPage() {
   const [tab, setTab] = useState<'weight' | 'photos'>('weight');
   return (
     <>
-      <PageHeader title="Corpo" />
+      <PageHeader title="Corpo" right={<SettingsButton />} />
       <div className="sticky top-14 z-10 border-b border-line/60 bg-bg/95 backdrop-blur">
         <div className="mx-auto flex max-w-2xl gap-1 px-4 py-2">
           {(['weight', 'photos'] as const).map((t) => (
@@ -59,11 +61,18 @@ function WeightTab() {
   const [note, setNote] = useState<string | undefined>(undefined);
   const [range, setRange] = useState<(typeof RANGES)[number]['key']>('3m');
 
-  const series = useMemo(() => movingAverage(entries ?? []), [entries]);
+  const today = isoDate(Date.now());
+  // Sunday–Saturday blocks: a finished week's average never drifts like a rolling 7-day one.
+  const blocks = useMemo(() => weeklyWeightBlocks(entries ?? [], today), [entries, today]);
+  const series = useMemo(
+    () => blocks.flatMap((b) => b.entries.map((e) => ({ date: e.date, t: parseIsoDate(e.date), weight: e.weight, avg: b.avg, bodyFat: e.bodyFat, note: e.note }))),
+    [blocks],
+  );
   const days = RANGES.find((r) => r.key === range)!.days;
   const shown = series.filter((p) => !Number.isFinite(days) || p.t >= Date.now() - days * DAY);
   const latest = series[series.length - 1];
-  const monthAgo = [...series].reverse().find((p) => p.t <= (latest?.t ?? 0) - 28 * DAY);
+  const current = blocks.find((b) => !b.closed);
+  const lastClosed = [...blocks].reverse().find((b) => b.closed);
 
   const save = async () => {
     const w = value ?? existing?.weight;
@@ -125,16 +134,20 @@ function WeightTab() {
       </Card>
 
       {!entries?.length ? (
-        <EmptyState icon={<Scale size={48} />} title="Nenhuma pesagem ainda" body="Registre o peso algumas vezes por semana (no mesmo horário). A média de 7 dias suaviza as oscilações de água do dia a dia. O peso não altera o seu TMB da Nutrição." />
+        <EmptyState icon={<Scale size={48} />} title="Nenhuma pesagem ainda" body="Registre o peso algumas vezes por semana (no mesmo horário). A média de cada semana (domingo a sábado) suaviza as oscilações de água do dia a dia. O peso não altera o seu TMB da Nutrição." />
       ) : (
         <>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <Tile label="Último" value={latest ? fmtNum(latest.weight, 2) : '—'} sub={latest ? fmtDate(latest.date) : ''} />
-            <Tile label="Média 7 dias" value={latest ? fmtNum(latest.avg, 1) : '—'} sub={unit} />
+            <Tile label="Último" value={latest ? fmtNum(latest.weight, 2) : '—'} sub={latest ? new Date(parseIsoDate(latest.date)).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }) : ''} />
             <Tile
-              label="vs 4 sem."
-              value={latest && monthAgo ? fmtSigned(latest.avg - monthAgo.avg, 1) : '—'}
-              sub={monthAgo ? `média ${fmtNum(monthAgo.avg, 1)}` : 'precisa 4 sem.'}
+              label="Esta semana"
+              value={current ? fmtNum(current.avg, 2) : '—'}
+              sub={current ? `parcial (${current.count})` : 'sem pesagens'}
+            />
+            <Tile
+              label="Semana passada"
+              value={lastClosed ? fmtNum(lastClosed.avg, 2) : '—'}
+              sub={lastClosed?.change != null ? `${fmtSigned(lastClosed.change, 2)} vs a anterior` : lastClosed ? weekLabel(lastClosed.start) : 'nenhuma fechada'}
             />
           </div>
 
@@ -150,36 +163,48 @@ function WeightTab() {
           </Card>
 
           <section className="space-y-2">
-            <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Histórico</h2>
-            <ul className="divide-y divide-line/50 overflow-hidden rounded-2xl border border-line/60 bg-surface">
-              {[...series].reverse().slice(0, 60).map((p) => (
-                <li key={p.date} className="flex items-center gap-3 px-4 py-2">
-                  <button type="button" className="min-w-0 flex-1 text-left text-sm" onClick={() => setDate(p.date)}>
-                    {fmtDate(p.date)}
-                    {(p.bodyFat != null || p.note) && (
-                      <span className="block truncate text-xs text-muted">
-                        {p.bodyFat != null && `${fmtNum(p.bodyFat, 1)}% gordura`}
-                        {p.bodyFat != null && p.note && ' · '}
-                        {p.note}
-                      </span>
-                    )}
-                  </button>
-                  <span className="font-semibold tabular-nums">
-                    {fmtNum(p.weight, 2)} {unit}
+            <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Semanas (domingo a sábado)</h2>
+            {[...blocks].reverse().slice(0, 26).map((b) => (
+              <div key={b.start} className="overflow-hidden rounded-2xl border border-line/60 bg-surface">
+                <div className="flex items-baseline gap-2 border-b border-line/50 bg-surface-2/50 px-4 py-2">
+                  <span className="min-w-0 flex-1 text-sm font-bold">
+                    {weekLabel(b.start)}
+                    {!b.closed && <span className="ml-2 text-xs font-semibold text-accent">em andamento</span>}
                   </span>
-                  <span className="w-20 text-right text-xs text-muted tabular-nums">média {fmtNum(p.avg, 1)}</span>
-                  <IconButton
-                    label="Excluir pesagem"
-                    onClick={async () => {
-                      const e = (entries ?? []).find((x: BodyweightEntry) => x.date === p.date);
-                      if (e && confirm(`Excluir ${fmtNum(p.weight, 2)} ${unit} de ${fmtDate(p.date)}?`)) await db.bodyweights.delete(e.id);
-                    }}
-                  >
-                    <Trash2 size={16} />
-                  </IconButton>
-                </li>
-              ))}
-            </ul>
+                  <span className="text-sm font-black tabular-nums">
+                    {fmtNum(b.avg, 2)} {unit}
+                  </span>
+                  <span className="w-16 text-right text-xs text-muted tabular-nums">{b.change != null ? fmtSigned(b.change, 2) : ''}</span>
+                </div>
+                <ul className="divide-y divide-line/40">
+                  {[...b.entries].reverse().map((e) => (
+                    <li key={e.id} className="flex items-center gap-3 px-4 py-1.5">
+                      <button type="button" className="min-w-0 flex-1 text-left text-sm" onClick={() => setDate(e.date)}>
+                        {fmtDate(e.date)}
+                        {(e.bodyFat != null || e.note) && (
+                          <span className="block truncate text-xs text-muted">
+                            {e.bodyFat != null && `${fmtNum(e.bodyFat, 1)}% gordura`}
+                            {e.bodyFat != null && e.note && ' · '}
+                            {e.note}
+                          </span>
+                        )}
+                      </button>
+                      <span className="font-semibold tabular-nums">
+                        {fmtNum(e.weight, 2)} {unit}
+                      </span>
+                      <IconButton
+                        label="Excluir pesagem"
+                        onClick={async () => {
+                          if (confirm(`Excluir ${fmtNum(e.weight, 2)} ${unit} de ${fmtDate(e.date)}?`)) await db.bodyweights.delete(e.id);
+                        }}
+                      >
+                        <Trash2 size={16} />
+                      </IconButton>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </section>
         </>
       )}
@@ -192,7 +217,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub: string
     <div className="rounded-2xl border border-line/60 bg-surface p-3">
       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</p>
       <p className="text-2xl font-black tabular-nums">{value}</p>
-      <p className="truncate text-xs text-muted">{sub}</p>
+      <p className="text-xs leading-tight text-muted">{sub}</p>
     </div>
   );
 }

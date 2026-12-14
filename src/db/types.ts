@@ -308,6 +308,21 @@ export interface NutritionSettings {
   tef: Macros & { enabled: boolean };
   /** Daily energy-balance target: e.g. a 500 kcal deficit. Drives the expected rate of weight change. */
   goal: { enabled: boolean; mode: 'deficit' | 'surplus'; kcal: number };
+  /** The cofrinho counts closed days from this date on (set by "Zerar cofrinho"). */
+  bankSince?: string;
+}
+
+/**
+ * A finished day of the food diary. When a later day starts, the day is "closed": the energy
+ * settings of that moment (BMR, activity, TEF, goal) are frozen here, so changing the BMR later
+ * never rewrites past balances. The day's food can still be corrected; it is recomputed with
+ * these frozen settings.
+ */
+export interface DayClosure {
+  /** ISO day, primary key */
+  date: string;
+  settings: Pick<NutritionSettings, 'bmr' | 'activity' | 'tef' | 'goal'>;
+  closedAt: number;
 }
 
 // ---------------------------------------------------------------- AI (Phase 3)

@@ -26,6 +26,8 @@ const BackupSchema = z.object({
     foods: rows.default([]),
     foodEntries: rows.default([]),
     burns: rows.default([]),
+    // Closed days with frozen energy settings (v6).
+    dayClosures: z.array(z.record(z.string(), z.unknown()).and(z.object({ date: z.string() }))).default([]),
   }),
 });
 
@@ -56,7 +58,7 @@ export interface ExportOptions {
 }
 
 export async function exportBackup({ includePhotos = true, stripApiKey = true }: ExportOptions = {}) {
-  const [exercises, programs, workouts, setLogs, bodyweights, photos, aiConversations, settings, foods, foodEntries, burns] = await Promise.all([
+  const [exercises, programs, workouts, setLogs, bodyweights, photos, aiConversations, settings, foods, foodEntries, burns, dayClosures] = await Promise.all([
     db.exercises.toArray(),
     db.programs.toArray(),
     db.workouts.toArray(),
@@ -68,6 +70,7 @@ export async function exportBackup({ includePhotos = true, stripApiKey = true }:
     db.foods.toArray(),
     db.foodEntries.toArray(),
     db.burns.toArray(),
+    db.dayClosures.toArray(),
   ]);
 
   const serializedPhotos: SerializedPhoto[] = await Promise.all(
@@ -96,6 +99,7 @@ export async function exportBackup({ includePhotos = true, stripApiKey = true }:
       foods,
       foodEntries,
       burns,
+      dayClosures,
     },
   };
 }
@@ -178,7 +182,7 @@ export async function importBackup(json: unknown): Promise<{ counts: Record<stri
   );
   const currentKey = (await db.settings.get('app'))?.ai?.apiKey ?? '';
 
-  const tables = [db.exercises, db.programs, db.workouts, db.setLogs, db.bodyweights, db.photos, db.aiConversations, db.settings, db.foods, db.foodEntries, db.burns];
+  const tables = [db.exercises, db.programs, db.workouts, db.setLogs, db.bodyweights, db.photos, db.aiConversations, db.settings, db.foods, db.foodEntries, db.burns, db.dayClosures];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((tb) => tb.clear()));
     /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -192,6 +196,7 @@ export async function importBackup(json: unknown): Promise<{ counts: Record<stri
     await db.foods.bulkPut(t.foods as any);
     await db.foodEntries.bulkPut(t.foodEntries as any);
     await db.burns.bulkPut(t.burns as any);
+    await db.dayClosures.bulkPut(t.dayClosures as any);
     await db.settings.bulkPut(
       (t.settings as any[]).map((s) => (s.ai && !s.ai.apiKey ? { ...s, ai: { ...s.ai, apiKey: currentKey } } : s)),
     );

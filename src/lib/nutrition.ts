@@ -1,6 +1,6 @@
 // Energy balance: intake from the food diary vs. estimated expenditure
 // (manual BMR + lifestyle activity + dynamic TEF + exercise). Pure functions.
-import type { ActivityLevel, BurnEntry, FoodEntry, Macros, NutritionSettings } from '../db/types';
+import type { ActivityLevel, BurnEntry, DayClosure, FoodEntry, Macros, NutritionSettings } from '../db/types';
 import { fmtNum } from './num';
 
 export const MACRO_KEYS = ['protein', 'carbs', 'fat', 'alcohol'] as const;
@@ -172,4 +172,49 @@ export function balanceWord(balance: number): string {
 export function fmtBalance(balance: number): string {
   const r = Math.round(balance);
   return `${r > 0 ? '+' : r < 0 ? '−' : ''}${fmtNum(Math.abs(r))}`;
+}
+
+// ---------------------------------------------------------------- closed days & cofrinho
+
+/** The part of the settings that gets frozen when a day closes. */
+export function closureSnapshot(n: NutritionSettings): DayClosure['settings'] {
+  return structuredClone({ bmr: n.bmr, activity: n.activity, tef: n.tef, goal: n.goal });
+}
+
+/** Settings to compute a day with: its frozen snapshot if closed, else the current ones. */
+export function settingsForDay(n: NutritionSettings, closure: DayClosure | null | undefined): NutritionSettings {
+  return closure ? { ...n, ...closure.settings, goal: { ...n.goal, ...closure.settings.goal } } : n;
+}
+
+export interface EnergyDay {
+  date: string;
+  summary: DaySummary;
+  /** Target balance that applied to this day (−500 for a 500 kcal deficit goal; 0 without a goal). */
+  target: number;
+  closed: boolean;
+}
+
+export function energyDay(date: string, n: NutritionSettings, closure: DayClosure | null | undefined, entries: FoodEntry[], burns: BurnEntry[]): EnergyDay {
+  const eff = settingsForDay(n, closure);
+  return { date, summary: daySummary(eff, entries, burns), target: eff.goal.enabled ? goalBalance(eff.goal) : 0, closed: !!closure };
+}
+
+/**
+ * What a day puts in the cofrinho: kcal below the day's target (positive = saved, negative = ate over).
+ * Days with no food logged put nothing in (an empty diary isn't a real deficit).
+ */
+export function bankKcal(d: EnergyDay): number {
+  return d.summary.intake.kcal > 0 ? d.target - d.summary.balance : 0;
+}
+
+/** Sum of the cofrinho over closed days. */
+export function bankTotal(days: EnergyDay[]): { kcal: number; days: number } {
+  const closed = days.filter((d) => d.closed && d.summary.intake.kcal > 0);
+  return { kcal: closed.reduce((s, d) => s + bankKcal(d), 0), days: closed.length };
+}
+
+/** "+350 guardadas" / "−200 (comeu além)" wording helpers. */
+export function bankWord(kcal: number): string {
+  const r = Math.round(kcal);
+  return r === 0 ? 'zerado' : r > 0 ? 'guardadas' : 'acima da meta';
 }

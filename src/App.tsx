@@ -19,8 +19,12 @@ const NutritionPage = lazy(() => import('./pages/Nutrition'));
 const ImportHistoryPage = lazy(() => import('./pages/ImportHistory'));
 import { RestTimerProvider } from './lib/restTimer';
 import { ToastHost, toast } from './components/Toast';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { driveReturn } from './lib/driveReturn';
+import { db } from './db/db';
+import { syncClosures } from './db/nutritionStore';
+import { isoDate } from './lib/stats';
 
 export default function App() {
   return (
@@ -40,7 +44,7 @@ export default function App() {
           <Route path="/progress/exercise/:id" element={<ExerciseStatsPage />} />
           <Route path="/progress/wrapped/:year" element={<WrappedPage />} />
           <Route path="/body" element={<BodyPage />} />
-          <Route path="/nutrition" element={<NutritionPage />} />
+          <Route path="/nutrition/:aba?" element={<NutritionPage />} />
           <Route path="/history/import" element={<ImportHistoryPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
@@ -49,6 +53,7 @@ export default function App() {
       <FloatingTimer />
       <ToastHost />
       <DriveReturn />
+      <DayCloser />
       <BottomNav />
       <UpdatePrompt />
     </BrowserRouter>
@@ -61,6 +66,31 @@ function FloatingTimer() {
   const { pathname } = useLocation();
   if (pathname.startsWith('/workout/')) return null;
   return <RestTimerBar floating />;
+}
+
+/**
+ * Close finished food-diary days (freeze their energy settings for the cofrinho).
+ * Trigger: a later date exists, i.e. on open, on return to the foreground, at midnight
+ * while open, and whenever the set of logged days changes.
+ */
+function DayCloser() {
+  const [today, setToday] = useState(() => isoDate(Date.now()));
+  const dates = useLiveQuery(() => db.foodEntries.orderBy('date').uniqueKeys(), []);
+  useEffect(() => {
+    const tick = () => setToday(isoDate(Date.now()));
+    const onVis = () => document.visibilityState === 'visible' && tick();
+    const id = setInterval(tick, 60_000);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+  const key = dates?.join('|');
+  useEffect(() => {
+    if (key !== undefined) void syncClosures(today);
+  }, [key, today]);
+  return null;
 }
 
 /** Finish what the user started before Google sign-in (connect or back up). */

@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Apple, ChevronLeft, ChevronRight, Dumbbell, Flame, Minus, Pencil, Plus, RotateCcw, Search, Settings2, Star, Target, Trash2, Utensils } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Dumbbell, Lock, Minus, PiggyBank, Pencil, Plus, RotateCcw, Search, Settings2, Star, Target, Trash2, Utensils } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { SettingsButton } from '../components/BottomNav';
+import { WeeksTab } from '../components/nutrition/Weeks';
 import { MacroBreakdown, Swatch } from '../components/nutrition/MacroBreakdown';
 import { BurnModal, EntryModal, FoodModal, FoodPicker, MacroLine, filterFoods, sortFoods } from '../components/nutrition/forms';
 import { addDays, dayRange, fmtDay, relativeDay } from '../components/nutrition/dates';
@@ -9,7 +11,8 @@ import { toast } from '../components/Toast';
 import { Button, Card, Chip, DecimalInput, Field, IconButton, Input, Modal, PageHeader, Section, Segmented, Toggle, cx } from '../components/ui';
 import { db } from '../db/db';
 import { useSettings } from '../db/hooks';
-import { updateNutrition, useDay, useNutrition, useRecentAverage } from '../db/nutritionStore';
+import { refreezeDay, updateNutrition, useDay, useEnergyDays, useNutrition, useRecentAverage } from '../db/nutritionStore';
+import { sundayOf } from '../lib/weeks';
 import type { BurnEntry, Food, FoodEntry, NutritionSettings } from '../db/types';
 import { uid } from '../lib/id';
 import {
@@ -24,6 +27,7 @@ import {
   activityKcal,
   activityLabel,
   balanceWord,
+  bankTotal,
   fmtBalance,
   entryKcal,
   goalBalance,
@@ -37,44 +41,39 @@ import {
 import { fmtNum, fmtSigned, parseNum, toField } from '../lib/num';
 import { isoDate } from '../lib/stats';
 
-type Tab = 'dia' | 'alimentos' | 'gasto';
-const TABS: { id: Tab; label: string; icon: typeof Apple }[] = [
-  { id: 'dia', label: 'Dia', icon: Utensils },
-  { id: 'alimentos', label: 'Alimentos', icon: Apple },
-  { id: 'gasto', label: 'Gasto', icon: Flame },
-];
+type Tab = 'hoje' | 'semanas' | 'alimentos' | 'gasto';
+const TITLES: Record<Tab, string> = { hoje: 'Nutrição', semanas: 'Semanas', alimentos: 'Meus alimentos', gasto: 'Gasto energético' };
 
 export default function NutritionPage() {
+  const { aba } = useParams();
+  const navigate = useNavigate();
+  const tab: Tab = aba === 'semanas' || aba === 'alimentos' || aba === 'gasto' ? aba : 'hoje';
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.find((t) => t.id === params.get('aba'))?.id ?? 'dia') as Tab;
   const date = params.get('data') ?? isoDate(Date.now());
-  const set = (patch: Record<string, string | null>) => {
+  const setDate = (d: string) => {
     const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(patch)) (v == null ? next.delete(k) : next.set(k, v));
+    if (d === isoDate(Date.now())) next.delete('data');
+    else next.set('data', d);
     setParams(next, { replace: true });
   };
-  const setDate = (d: string) => set({ data: d === isoDate(Date.now()) ? null : d });
+  const goGasto = () => navigate('/nutrition/gasto');
 
   return (
     <>
-      <PageHeader title="Nutrição" />
-      <div className="sticky top-14 z-10 border-b border-line/60 bg-bg/95 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl gap-1 px-4 py-2">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => set({ aba: t.id === 'dia' ? null : t.id })}
-              aria-current={tab === t.id ? 'page' : undefined}
-              className={cx('flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold', tab === t.id ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-400')}
-            >
-              <t.icon size={16} /> {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <PageHeader
+        title={TITLES[tab]}
+        left={
+          tab === 'gasto' ? (
+            <IconButton label="Voltar" className="-ml-2" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/nutrition'))}>
+              <ChevronLeft size={22} />
+            </IconButton>
+          ) : undefined
+        }
+        right={tab === 'gasto' ? undefined : <SettingsButton />}
+      />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
-        {tab === 'dia' && <DayTab date={date} setDate={setDate} goGasto={() => set({ aba: 'gasto' })} />}
+        {tab === 'hoje' && <DayTab date={date} setDate={setDate} goGasto={goGasto} />}
+        {tab === 'semanas' && <WeeksTab />}
         {tab === 'alimentos' && <FoodsTab date={date} />}
         {tab === 'gasto' && <EnergyTab />}
       </main>
@@ -127,7 +126,7 @@ function Line({ label, sub, value, strong, sign = '+' }: { label: string; sub?: 
 }
 
 function DayTab({ date, setDate, goGasto }: { date: string; setDate: (d: string) => void; goGasto: () => void }) {
-  const { n, entries, burns, summary: s } = useDay(date);
+  const { n, current, closure, entries, burns, summary: s } = useDay(date);
   const [from, to] = dayRange(date);
   const workouts = useLiveQuery(() => db.workouts.where('startedAt').between(from, to, true, false).filter((w) => w.status === 'completed').toArray(), [from, to]);
   const [entryMode, setEntryMode] = useState<null | { kind: 'pick' } | { kind: 'new'; food?: Food } | { kind: 'edit'; entry: FoodEntry }>(null);
@@ -147,10 +146,32 @@ function DayTab({ date, setDate, goGasto }: { date: string; setDate: (d: string)
     <>
       <DateNav date={date} setDate={setDate} />
 
-      {!n.bmrConfigured && (
+      {closure && (
+        <div className="flex items-start gap-3 rounded-2xl border border-line/60 bg-surface p-3 text-xs text-muted">
+          <Lock size={16} className="mt-0.5 shrink-0 text-zinc-400" />
+          <p className="flex-1">
+            <b className="text-zinc-200">Dia fechado</b> com TMB de {fmtNum(closure.settings.bmr)} kcal
+            {closure.settings.goal.enabled ? ` e meta de ${closure.settings.goal.mode === 'deficit' ? 'déficit' : 'superávit'} de ${fmtNum(closure.settings.goal.kcal)} kcal` : ''}. Mudar o TMB não
+            altera este dia; corrigir refeições, sim.
+            {(closure.settings.bmr !== current.bmr || JSON.stringify(closure.settings.goal) !== JSON.stringify(current.goal)) && (
+              <button
+                type="button"
+                className="ml-1 font-semibold text-accent underline"
+                onClick={async () => {
+                  if (confirm(`Recalcular este dia com os ajustes atuais (TMB ${fmtNum(current.bmr)} kcal)? Isso muda o cofrinho.`)) await refreezeDay(date);
+                }}
+              >
+                Recalcular com os ajustes atuais
+              </button>
+            )}
+          </p>
+        </div>
+      )}
+
+      {!current.bmrConfigured && (
         <div className="flex items-center gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">
           <p className="flex-1">
-            Seu <b>TMB</b> ainda está no valor inicial ({fmtNum(n.bmr)} kcal). Ajuste-o para o balanço ficar certo.
+            Seu <b>TMB</b> ainda está no valor inicial ({fmtNum(current.bmr)} kcal). Ajuste-o para o balanço ficar certo.
           </p>
           <Button size="sm" onClick={goGasto}>
             Ajustar
@@ -164,7 +185,7 @@ function DayTab({ date, setDate, goGasto }: { date: string; setDate: (d: string)
         <Stat label="Balanço" value={fmtBalance(s.balance)} sub={balanceWord(s.balance)} accent={deficit} />
       </div>
 
-      <GoalCard n={n} s={s} date={date} />
+      <GoalCard n={n} s={s} date={date} closed={!!closure} />
 
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
@@ -642,9 +663,12 @@ function fmtPace(dailyBalance: number): string {
   return `≈ ${fmtNum(Math.abs(kg), 2)} kg/semana de ${kg < 0 ? 'perda' : 'ganho'}`;
 }
 
-function GoalCard({ n, s, date }: { n: NutritionSettings; s: DaySummary; date: string }) {
+function GoalCard({ n, s, date, closed }: { n: NutritionSettings; s: DaySummary; date: string; closed: boolean }) {
   const [editing, setEditing] = useState(false);
   const recent = useRecentAverage(date);
+  const weekSoFar = useEnergyDays(sundayOf(date), addDays(date, -1));
+  const weekBank = weekSoFar ? bankTotal(weekSoFar) : null;
+  const dayResult = goalBalance(n.goal) - s.balance; // + = below the target (saved)
   const g = n.goal;
   const target = goalIntake(n, s);
   const left = target - s.intake.kcal;
@@ -676,11 +700,29 @@ function GoalCard({ n, s, date }: { n: NutritionSettings; s: DaySummary; date: s
                 {fmtPace(goalBalance(g))} · ≈ {fmtNum(Math.abs((goalBalance(g) * 30) / KCAL_PER_KG), 1)} kg/mês
               </p>
             </div>
-            <IconButton label="Editar meta" onClick={() => setEditing(true)}>
-              <Pencil size={18} />
-            </IconButton>
+            {!closed && (
+              <IconButton label="Editar meta" onClick={() => setEditing(true)}>
+                <Pencil size={18} />
+              </IconButton>
+            )}
           </div>
 
+          {closed ? (
+            <p className={cx('rounded-xl p-3 text-sm', dayResult >= 0 ? 'bg-accent/10' : 'bg-orange-500/10')}>
+              {s.intake.kcal > 0 ? (
+                <>
+                  Resultado do dia: <b className="tabular-nums">{fmtNum(Math.abs(dayResult))} kcal {dayResult >= 0 ? 'abaixo' : 'acima'}</b> da meta →{' '}
+                  <b className={cx('tabular-nums', dayResult >= 0 ? 'text-accent' : 'text-orange-400')}>
+                    {dayResult >= 0 ? '+' : '−'}
+                    {fmtNum(Math.abs(dayResult))}
+                  </b>{' '}
+                  no cofrinho.
+                </>
+              ) : (
+                'Nenhuma refeição lançada neste dia: ele não entra no cofrinho.'
+              )}
+            </p>
+          ) : (
           <div>
             <div className="mb-1 flex items-baseline justify-between gap-2">
               <span className="text-sm">
@@ -693,7 +735,21 @@ function GoalCard({ n, s, date }: { n: NutritionSettings; s: DaySummary; date: s
             <p className={cx('mt-1 text-sm font-semibold tabular-nums', left >= 0 ? 'text-accent' : 'text-orange-400')}>
               {Math.round(left) >= 0 ? `Ainda cabem ${fmtNum(left)} kcal hoje` : `Passou ${fmtNum(-left)} kcal da meta`}
             </p>
+            {weekBank && weekBank.days > 0 && Math.round(weekBank.kcal) !== 0 && (
+              <Link to="/nutrition/semanas" className="mt-2 flex items-center gap-2 rounded-xl bg-bg p-2.5 text-xs text-muted">
+                <PiggyBank size={16} className={weekBank.kcal >= 0 ? 'text-accent' : 'text-orange-400'} />
+                <span className="flex-1">
+                  Cofrinho da semana:{' '}
+                  <b className={cx('tabular-nums', weekBank.kcal >= 0 ? 'text-accent' : 'text-orange-400')}>
+                    {weekBank.kcal >= 0 ? '+' : '−'}
+                    {fmtNum(Math.abs(weekBank.kcal))} kcal
+                  </b>
+                  {weekBank.kcal > 0 ? ` (com ele, hoje caberiam ${fmtNum(left + weekBank.kcal)})` : ' (acima da meta nos dias anteriores)'}
+                </span>
+              </Link>
+            )}
           </div>
+          )}
 
           <div className="rounded-xl bg-bg p-3 text-xs text-muted">
             {recent === undefined ? (
@@ -779,7 +835,7 @@ function GoalModal({ open, onClose, n, maintenance }: { open: boolean; onClose: 
           </p>
         )}
         <p className="text-xs text-zinc-500">
-          Conta usada: cerca de 7.700 kcal acumuladas ≈ 1 kg. É uma estimativa: no dia a dia o peso também oscila com água, sal e intestino, então compare com a
+          Vale para hoje e os próximos dias; dias já fechados mantêm a meta deles. Conta usada: cerca de 7.700 kcal acumuladas ≈ 1 kg. É uma estimativa: no dia a dia o peso também oscila com água, sal e intestino, então compare com a
           média móvel da aba Corpo depois de algumas semanas.
         </p>
       </div>
