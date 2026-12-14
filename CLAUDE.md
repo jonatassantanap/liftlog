@@ -2,6 +2,8 @@
 
 A personal, single-user, offline-first training, nutrition and body tracker (PWA). Shown to the user as **HealthLog**; the repo, URL, IndexedDB name (`liftlog`), backup format id and Drive folder ("LiftLog Backups") keep the old name on purpose (existing installs and backups must keep working). The owner is not a developer: explain things in plain language, give them links and tap-by-tap steps, and verify changes yourself before saying they work.
 
+**Deploying:** the owner is the only user and tests on the phone themselves. Standing permission: when they ask for a change, verify it (tsc, tests, build, Playwright) and then push it to `main` to publish it, **without asking first**. Then tell them what changed and how to update the app.
+
 **Live app:** https://jonatassantanap.github.io/liftlog/ · every push to `main` deploys via `.github/workflows/deploy.yml` (tests → build → GitHub Pages). Check a deploy with `gh run list -R jonatassantanap/liftlog --limit 1`.
 
 ## Commands
