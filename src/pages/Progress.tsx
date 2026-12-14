@@ -22,7 +22,7 @@ export function useTrainingData() {
 const fmtWeek = (t: number) => {
   const end = addWeeks(t, 1) - 1;
   const o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
-  return `${new Date(t).toLocaleDateString(undefined, o)} – ${new Date(end).toLocaleDateString(undefined, o)}`;
+  return `${new Date(t).toLocaleDateString('pt-BR', o)} – ${new Date(end).toLocaleDateString('pt-BR', o)}`;
 };
 
 export default function ProgressPage() {
@@ -41,8 +41,8 @@ export default function ProgressPage() {
       const start = addWeeks(weekStart(Date.now()), i - 11);
       const s = summarize(workouts, logs, start, addWeeks(start, 1));
       return {
-        label: new Date(start).toLocaleDateString(undefined, { day: 'numeric', month: 'numeric' }),
-        title: `Week of ${new Date(start).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${s.workouts} workouts`,
+        label: new Date(start).toLocaleDateString('pt-BR', { day: 'numeric', month: 'numeric' }),
+        title: `Semana de ${new Date(start).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })} · ${s.workouts} treinos`,
         v: Math.round(s.tonnage),
       };
     });
@@ -69,10 +69,10 @@ export default function ProgressPage() {
   return (
     <>
       <PageHeader
-        title="Progress"
+        title="Progresso"
         right={
           <Link to="/exercises" className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-zinc-300 hover:bg-surface-2">
-            <Library size={18} /> Library
+            <Library size={18} /> Biblioteca
           </Link>
         }
       />
@@ -80,11 +80,11 @@ export default function ProgressPage() {
         {view && data && data.workouts.length === 0 && (
           <EmptyState
             icon={<Dumbbell size={48} />}
-            title="No workouts yet"
-            body="Finish your first workout and your recap, PRs and charts appear here."
+            title="Nenhum treino ainda"
+            body="Termine seu primeiro treino e o resumo, os recordes e os gráficos aparecem aqui."
             action={
               <Link to="/history/import" className="text-sm text-accent underline">
-                Import history from another app
+                Importar histórico de outro app
               </Link>
             }
           />
@@ -95,38 +95,38 @@ export default function ProgressPage() {
             {/* Weekly recap */}
             <Card className="space-y-3">
               <div className="flex items-center gap-1">
-                <IconButton label="Previous week" onClick={() => setWeekOffset((o) => o - 1)}>
+                <IconButton label="Semana anterior" onClick={() => setWeekOffset((o) => o - 1)}>
                   <ChevronLeft size={20} />
                 </IconButton>
                 <div className="flex-1 text-center">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">{weekOffset === 0 ? 'This week' : weekOffset === -1 ? 'Last week' : 'Week'}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">{weekOffset === 0 ? 'Esta semana' : weekOffset === -1 ? 'Semana passada' : 'Semana'}</p>
                   <p className="text-sm font-semibold">{fmtWeek(view.thisWeek)}</p>
                 </div>
-                <IconButton label="Next week" disabled={weekOffset >= 0} onClick={() => setWeekOffset((o) => Math.min(0, o + 1))}>
+                <IconButton label="Próxima semana" disabled={weekOffset >= 0} onClick={() => setWeekOffset((o) => Math.min(0, o + 1))}>
                   <ChevronRight size={20} />
                 </IconButton>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <Stat label="Workouts" value={String(view.cur.workouts)} delta={view.cur.workouts - view.prev.workouts} />
-                <Stat label="Time" value={fmtHours(view.cur.durationMs)} delta={Math.round((view.cur.durationMs - view.prev.durationMs) / 60000)} deltaUnit="min" />
-                <Stat label="Tonnage" value={fmtTonnage(view.cur.tonnage, unit)} delta={Math.round(view.cur.tonnage - view.prev.tonnage)} deltaUnit={unit} />
-                <Stat label="PR sets" value={String(view.cur.prs)} delta={view.cur.prs - view.prev.prs} />
+                <Stat label="Treinos" value={String(view.cur.workouts)} delta={view.cur.workouts - view.prev.workouts} />
+                <Stat label="Tempo" value={fmtHours(view.cur.durationMs)} delta={Math.round((view.cur.durationMs - view.prev.durationMs) / 60000)} deltaUnit="min" />
+                <Stat label="Volume total" value={fmtTonnage(view.cur.tonnage, unit)} delta={Math.round(view.cur.tonnage - view.prev.tonnage)} deltaUnit={unit} />
+                <Stat label="Séries recorde" value={String(view.cur.prs)} delta={view.cur.prs - view.prev.prs} />
               </div>
               <p className="flex items-center justify-center gap-1.5 text-sm">
                 <Flame size={16} className={view.streak ? 'text-amber-400' : 'text-zinc-600'} />
                 {view.streak ? (
                   <span>
-                    <b>{view.streak}-week</b> training streak
+                    Sequência de <b>{view.streak} semana{view.streak === 1 ? '' : 's'}</b> treinando
                   </span>
                 ) : (
-                  <span className="text-muted">Train this week to start a streak</span>
+                  <span className="text-muted">Treine esta semana para começar uma sequência</span>
                 )}
               </p>
             </Card>
 
             <Card>
-              <h2 className="mb-2 text-sm font-bold">Weekly tonnage ({unit}) · last 12 weeks</h2>
-              <Bars data={view.weeks} name="Tonnage" format={(v) => fmtTonnage(v, unit)} />
+              <h2 className="mb-2 text-sm font-bold">Volume semanal ({unit}) · últimas 12 semanas</h2>
+              <Bars data={view.weeks} name="Volume" format={(v) => fmtTonnage(v, unit)} />
             </Card>
 
             {view.years.map((y) => (
@@ -137,23 +137,23 @@ export default function ProgressPage() {
               >
                 <Gift size={24} className="text-accent" />
                 <div className="flex-1">
-                  <p className="font-black">Your {y} Wrapped</p>
-                  <p className="text-xs text-muted">{y === new Date().getFullYear() ? 'So far this year' : 'Your year in lifting'}</p>
+                  <p className="font-black">Sua retrospectiva {y}</p>
+                  <p className="text-xs text-muted">{y === new Date().getFullYear() ? 'O ano até agora' : 'Seu ano de treinos'}</p>
                 </div>
                 <ChevronRight size={18} />
               </Link>
             ))}
 
             <section className="space-y-2">
-              <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Exercises</h2>
+              <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Exercícios</h2>
               <ul className="divide-y divide-line/50 overflow-hidden rounded-2xl border border-line/60 bg-surface">
                 {view.exercises.map((e) => (
                   <li key={e.id}>
                     <Link to={`/progress/exercise/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold">{exMap.get(e.id)?.name ?? 'Unknown exercise'}</p>
+                        <p className="truncate font-semibold">{exMap.get(e.id)?.name ?? 'Exercício desconhecido'}</p>
                         <p className="text-xs text-muted">
-                          {e.sessions} session{e.sessions === 1 ? '' : 's'} · last {new Date(e.last).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                          {e.sessions} {e.sessions === 1 ? 'sessão' : 'sessões'} · último {new Date(e.last).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}
                         </p>
                       </div>
                       {e.best > 0 && (
@@ -161,14 +161,14 @@ export default function ProgressPage() {
                           <p className="font-bold tabular-nums">
                             {Math.round(e.best)} <span className="text-xs font-normal text-muted">{unit}</span>
                           </p>
-                          <p className="text-[11px] text-muted">best e1RM</p>
+                          <p className="text-[11px] text-muted">melhor 1RM est.</p>
                         </div>
                       )}
                       {e.trend !== 0 &&
                         (e.trend > 0 ? (
-                          <TrendingUp size={16} className="text-accent" aria-label="Up vs 4 weeks ago" />
+                          <TrendingUp size={16} className="text-accent" aria-label="Subiu vs 4 semanas atrás" />
                         ) : (
-                          <TrendingDown size={16} className="text-zinc-500" aria-label="Down vs 4 weeks ago" />
+                          <TrendingDown size={16} className="text-zinc-500" aria-label="Caiu vs 4 semanas atrás" />
                         ))}
                       <ChevronRight size={16} className="text-zinc-600" />
                     </Link>
@@ -177,7 +177,7 @@ export default function ProgressPage() {
               </ul>
             </section>
             <Link to="/history/import" className="block py-2 text-center text-sm text-muted underline">
-              Import history from another app
+              Importar histórico de outro app
             </Link>
           </>
         )}
@@ -193,8 +193,8 @@ function Stat({ label, value, delta, deltaUnit }: { label: string; value: string
       <p className="text-2xl font-black tabular-nums">{value}</p>
       {delta !== 0 && (
         <p className={cx('text-[11px] tabular-nums', delta > 0 ? 'text-accent' : 'text-zinc-500')}>
-          {delta > 0 ? '▲' : '▼'} {Math.abs(delta).toLocaleString()}
-          {deltaUnit ? ` ${deltaUnit}` : ''} vs prior week
+          {delta > 0 ? '▲' : '▼'} {Math.abs(delta).toLocaleString('pt-BR')}
+          {deltaUnit ? ` ${deltaUnit}` : ''} vs semana anterior
         </p>
       )}
     </div>

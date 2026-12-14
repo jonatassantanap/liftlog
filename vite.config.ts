@@ -15,9 +15,10 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'LiftLog',
-        short_name: 'LiftLog',
-        description: 'Personal offline strength & hypertrophy tracker',
+        name: 'HealthLog',
+        short_name: 'HealthLog',
+        description: 'Treino, nutrição e corpo: seu diário de saúde offline',
+        lang: 'pt-BR',
         theme_color: '#09090b',
         background_color: '#09090b',
         display: 'standalone',

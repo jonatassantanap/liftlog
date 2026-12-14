@@ -4,7 +4,11 @@ import { uid } from '../lib/id';
 import type {
   AIConversation,
   BodyweightEntry,
+  BurnEntry,
   Exercise,
+  Food,
+  FoodEntry,
+  NutritionSettings,
   Program,
   ProgressPhoto,
   SetLog,
@@ -22,6 +26,9 @@ export class LiftLogDB extends Dexie {
   photos!: EntityTable<ProgressPhoto, 'id'>;
   aiConversations!: EntityTable<AIConversation, 'id'>;
   settings!: EntityTable<Settings, 'id'>;
+  foods!: EntityTable<Food, 'id'>;
+  foodEntries!: EntityTable<FoodEntry, 'id'>;
+  burns!: EntityTable<BurnEntry, 'id'>;
 
   constructor(name = 'liftlog') {
     super(name);
@@ -65,6 +72,22 @@ export class LiftLogDB extends Dexie {
           });
       });
 
+    // v4: nutrition (food diary, saved foods, exercise calories) + energy settings.
+    this.version(4)
+      .stores({
+        foods: 'id, name, favorite',
+        foodEntries: 'id, date, foodId',
+        burns: 'id, date, workoutId',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('settings')
+          .toCollection()
+          .modify((st: Settings) => {
+            if (!st.nutrition) st.nutrition = defaultNutrition();
+          });
+      });
+
     this.on('populate', (tx) => {
       tx.table('exercises').bulkAdd(seedExercises());
       tx.table('settings').add(defaultSettings());
@@ -83,6 +106,16 @@ export const WENDLER_TEMPLATE: WarmupTemplate = {
   ],
 };
 
+export function defaultNutrition(): NutritionSettings {
+  return {
+    bmr: 1600,
+    bmrConfigured: false,
+    profile: { sex: 'M', age: 30, heightCm: 175, weightKg: 75 },
+    activity: { enabled: true, level: 'sedentary', customMode: 'factor', customFactor: 1.3, customKcal: 300 },
+    tef: { enabled: true, protein: 25, carbs: 8, fat: 2, alcohol: 15 },
+  };
+}
+
 export function defaultSettings(): Settings {
   const barId = uid();
   return {
@@ -90,9 +123,9 @@ export function defaultSettings(): Settings {
     unit: 'kg',
     defaultRestSec: 120,
     barbells: [
-      { id: barId, name: 'Olympic bar', weight: 20 },
-      { id: uid(), name: "Women's bar", weight: 15 },
-      { id: uid(), name: 'EZ bar', weight: 10 },
+      { id: barId, name: 'Barra olímpica', weight: 20 },
+      { id: uid(), name: 'Barra feminina', weight: 15 },
+      { id: uid(), name: 'Barra W (EZ)', weight: 10 },
     ],
     defaultBarbellId: barId,
     plates: [
@@ -108,7 +141,7 @@ export function defaultSettings(): Settings {
       { ...WENDLER_TEMPLATE },
       {
         id: uid(),
-        name: 'Standard ramp',
+        name: 'Rampa padrão',
         basis: 'working',
         steps: [
           { percent: 0, reps: 10 },
@@ -119,7 +152,7 @@ export function defaultSettings(): Settings {
       },
       {
         id: uid(),
-        name: 'Short (isolation / 2nd lift)',
+        name: 'Curto (isolado / 2º exercício)',
         basis: 'working',
         steps: [
           { percent: 50, reps: 8 },
@@ -135,6 +168,7 @@ export function defaultSettings(): Settings {
     backupAfterWorkout: true,
     driveAutoBackup: true,
     ai: { provider: 'anthropic', apiKey: '', model: 'claude-opus-5-5' },
+    nutrition: defaultNutrition(),
   };
 }
 

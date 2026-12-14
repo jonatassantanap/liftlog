@@ -22,7 +22,7 @@ const GRID = '#27272a';
 const AXIS = '#a1a1aa';
 const SURFACE = '#18181b';
 
-const fmtShortDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const fmtShortDate = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
 
 const axisProps = {
   tick: { fill: AXIS, fontSize: 11 },
@@ -68,7 +68,7 @@ export function TimeLine({
   detail?: (t: number) => string | undefined;
 }) {
   return (
-    <ChartFrame label={`${name} over time`}>
+    <ChartFrame label={`${name} ao longo do tempo`}>
       <ComposedChart data={data} margin={{ top: 12, right: 12, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} stroke={GRID} />
         <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={fmtShortDate} {...axisProps} minTickGap={24} />
@@ -81,7 +81,7 @@ export function TimeLine({
                 title={fmtShortDate(payload[0].payload.t)}
                 rows={[
                   { label: name, value: `${payload[0].payload.v} ${unit}`, color: SERIES.primary },
-                  ...(detail?.(payload[0].payload.t) ? [{ label: 'Set', value: detail(payload[0].payload.t)! }] : []),
+                  ...(detail?.(payload[0].payload.t) ? [{ label: 'Série', value: detail(payload[0].payload.t)! }] : []),
                 ]}
               />
             ) : null
@@ -140,13 +140,13 @@ export function WeightTrend({ data, unit }: { data: Array<{ t: number; weight: n
     <div>
       <div className="mb-1 flex items-center gap-4 px-1 text-xs text-zinc-300" aria-hidden>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full" style={{ background: SERIES.secondary }} /> Daily weigh-in
+          <span className="h-2.5 w-2.5 rounded-full" style={{ background: SERIES.secondary }} /> Pesagem do dia
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded" style={{ background: SERIES.primary }} /> 7-day average
+          <span className="h-0.5 w-4 rounded" style={{ background: SERIES.primary }} /> Média de 7 dias
         </span>
       </div>
-      <ChartFrame label="Bodyweight with 7-day average">
+      <ChartFrame label="Peso corporal com média de 7 dias">
         <ComposedChart data={data} margin={{ top: 12, right: 44, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke={GRID} />
           <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={fmtShortDate} {...axisProps} minTickGap={24} />
@@ -158,8 +158,8 @@ export function WeightTrend({ data, unit }: { data: Array<{ t: number; weight: n
                 <TooltipBox
                   title={fmtShortDate(payload[0].payload.t)}
                   rows={[
-                    { label: 'Weigh-in', value: `${payload[0].payload.weight} ${unit}`, color: SERIES.secondary },
-                    { label: '7-day avg', value: `${payload[0].payload.avg.toFixed(1)} ${unit}`, color: SERIES.primary },
+                    { label: 'Pesagem', value: `${String(payload[0].payload.weight).replace('.', ',')} ${unit}`, color: SERIES.secondary },
+                    { label: 'Média 7 dias', value: `${payload[0].payload.avg.toFixed(1).replace('.', ',')} ${unit}`, color: SERIES.primary },
                   ]}
                 />
               ) : null
@@ -177,7 +177,7 @@ export function WeightTrend({ data, unit }: { data: Array<{ t: number; weight: n
             label={(p: { index?: number; x?: number | string; y?: number | string }) =>
               p.index === data.length - 1 && last ? (
                 <text x={Number(p.x) + 6} y={Number(p.y) + 4} fill="#e4e4e7" fontSize={11} fontWeight={600}>
-                  {last.avg.toFixed(1)}
+                  {last.avg.toFixed(1).replace('.', ',')}
                 </text>
               ) : (
                 <g />

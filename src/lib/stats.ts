@@ -25,7 +25,7 @@ export function detectPRs(set: Pick<SetLog, 'weight' | 'reps' | 'e1rm'>, prior: 
   return flags;
 }
 
-export const PR_LABEL: Record<PRKind, string> = { weight: 'Heaviest', reps: 'Rep PR', e1rm: 'e1RM PR' };
+export const PR_LABEL: Record<PRKind, string> = { weight: 'Maior carga', reps: 'Recorde de reps', e1rm: 'Recorde de 1RM est.' };
 
 // ---------------------------------------------------------------- dates
 
@@ -178,7 +178,7 @@ export function longestStreak(workouts: Workout[]): number {
 // ---------------------------------------------------------------- bodyweight
 
 /** Trailing 7-day average (calendar days, inclusive) for each entry, oldest first. */
-export function movingAverage(entries: BodyweightEntry[], days = 7): Array<{ date: string; t: number; weight: number; avg: number }> {
+export function movingAverage(entries: BodyweightEntry[], days = 7): Array<{ date: string; t: number; weight: number; avg: number; bodyFat?: number; note?: string }> {
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ ...e, t: parseIsoDate(e.date) }));
   return sorted.map((e, i) => {
     const window = sorted.slice(0, i + 1).filter((x) => e.t - x.t < days * DAY - 1);
@@ -186,6 +186,8 @@ export function movingAverage(entries: BodyweightEntry[], days = 7): Array<{ dat
       date: e.date,
       t: e.t,
       weight: e.weight,
+      bodyFat: e.bodyFat,
+      note: e.note,
       avg: Math.round((window.reduce((s, x) => s + x.weight, 0) / window.length) * 100) / 100,
     };
   });
@@ -197,7 +199,7 @@ export function fmtTonnage(kg: number, unit: string): string {
   if (kg >= 1_000_000) return `${(kg / 1_000_000).toFixed(2)}M ${unit}`;
   if (kg >= 100_000) return `${(kg / 1000).toFixed(0)}k ${unit}`;
   if (kg >= 10_000) return `${(kg / 1000).toFixed(1)}k ${unit}`;
-  return `${Math.round(kg).toLocaleString()} ${unit}`;
+  return `${Math.round(kg).toLocaleString('pt-BR')} ${unit}`;
 }
 
 export function fmtHours(ms: number): string {

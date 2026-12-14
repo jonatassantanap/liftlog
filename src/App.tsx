@@ -15,6 +15,7 @@ const ProgressPage = lazy(() => import('./pages/Progress'));
 const ExerciseStatsPage = lazy(() => import('./pages/ExerciseStats'));
 const WrappedPage = lazy(() => import('./pages/Wrapped'));
 const BodyPage = lazy(() => import('./pages/Body'));
+const NutritionPage = lazy(() => import('./pages/Nutrition'));
 const ImportHistoryPage = lazy(() => import('./pages/ImportHistory'));
 import { RestTimerProvider } from './lib/restTimer';
 import { ToastHost, toast } from './components/Toast';
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="/progress/exercise/:id" element={<ExerciseStatsPage />} />
           <Route path="/progress/wrapped/:year" element={<WrappedPage />} />
           <Route path="/body" element={<BodyPage />} />
+          <Route path="/nutrition" element={<NutritionPage />} />
           <Route path="/history/import" element={<ImportHistoryPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
@@ -67,10 +69,10 @@ function DriveReturn() {
     const r = driveReturn;
     if (!r) return;
     if (r.error) return void toast(r.error, 'error');
-    if (r.intent === 'connect') return void toast('Google Drive connected.');
+    if (r.intent === 'connect') return void toast('Google Drive conectado.');
     import('./lib/googleDrive').then(({ backupToDrive }) =>
       backupToDrive()
-        .then(() => toast('Backed up to Google Drive (LiftLog Backups folder).'))
+        .then(() => toast('Backup salvo no Google Drive (pasta LiftLog Backups).'))
         .catch((e: Error) => toast(e.message, 'error')),
     );
   }, []);

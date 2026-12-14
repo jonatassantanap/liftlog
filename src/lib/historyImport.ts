@@ -61,7 +61,7 @@ const has = (headers: string[], ...names: string[]) => names.every((n) => header
 export const PRESETS: Preset[] = [
   {
     id: 'liftlog',
-    label: 'LiftLog CSV export',
+    label: 'CSV exportado pelo HealthLog/LiftLog',
     detect: (h) => has(h, 'date', 'workout', 'exercise', 'set_order', 'set_type', 'weight', 'unit', 'reps'),
     mapping: () => ({
       columns: { date: 'date', workout: 'workout', exercise: 'exercise', setOrder: 'set_order', setType: 'set_type', weight: 'weight', unit: 'unit', reps: 'reps', rpe: 'rpe', notes: 'notes', duration: 'duration_min' },
@@ -70,7 +70,7 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'hevy',
-    label: 'Hevy export',
+    label: 'Exportação do Hevy',
     detect: (h) => has(h, 'exercise_title', 'set_index', 'reps', 'start_time') && (has(h, 'weight_kg') || has(h, 'weight_lbs')),
     mapping: (h) => ({
       columns: {
@@ -92,7 +92,7 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'strong',
-    label: 'Strong export',
+    label: 'Exportação do Strong',
     detect: (h) => has(h, 'Date', 'Workout Name', 'Exercise Name', 'Set Order', 'Weight', 'Reps'),
     mapping: (h) => ({
       columns: {
@@ -119,16 +119,8 @@ export function detectPreset(headers: string[]): { preset: Preset; mapping: Hist
 
 // ---------------------------------------------------------------- value parsing
 
-/** "102,5" → 102.5, "225 lbs" → 225, "" → undefined. */
-export function parseNum(v: string | undefined): number | undefined {
-  if (v == null) return undefined;
-  let s = v.trim();
-  if (!s) return undefined;
-  if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); // 1.234,5
-  else if (/^-?\d+,\d{1,2}$/.test(s) || /^-?\d+,\d{4,}$/.test(s)) s = s.replace(',', '.'); // 102,5 (decimal comma; ",ddd" = thousands)
-  const m = /-?\d+(\.\d+)?/.exec(s.replace(/(\d),(\d{3})\b/g, '$1$2'));
-  return m ? Number(m[0]) : undefined;
-}
+import { parseNum } from './num';
+export { parseNum };
 
 const MONTHS: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11,
@@ -278,7 +270,7 @@ export function applyMapping(table: string[][], mapping: HistoryMapping, targetU
   };
   const missing = (['date', 'exercise'] as const).filter((k) => I[k] < 0).map((k) => `"${c[k]}"`);
   if (I.reps < 0) missing.push(`"${c.reps ?? 'reps'}"`);
-  if (missing.length) throw new ProgramFormatError(`Column${missing.length > 1 ? 's' : ''} ${missing.join(', ')} not found in the file. Columns are: ${header.join(', ')}`);
+  if (missing.length) throw new ProgramFormatError(`Coluna${missing.length > 1 ? 's' : ''} ${missing.join(', ')} não encontrada${missing.length > 1 ? 's' : ''} no arquivo. As colunas são: ${header.join(', ')}`);
 
   const warnings: string[] = [];
   const skipped: Record<string, number> = {};
@@ -290,7 +282,7 @@ export function applyMapping(table: string[][], mapping: HistoryMapping, targetU
   else {
     const inf = inferDateOrder(rows.slice(0, 2000).map((r) => cell(r, I.date)));
     order = inf.order;
-    if (inf.ambiguous) warnings.push('Dates like 04/03/2021 could be day/month or month/day; LiftLog assumed day/month. Check the dates below.');
+    if (inf.ambiguous) warnings.push('Datas como 04/03/2021 podem ser dia/mês ou mês/dia; o app assumiu dia/mês. Confira as datas abaixo.');
   }
 
   const sets = { ...DEFAULT_TYPES, ...Object.fromEntries(Object.entries(mapping.setTypeValues ?? {}).filter(([, v]) => v?.length)) } as typeof DEFAULT_TYPES;
@@ -314,10 +306,10 @@ export function applyMapping(table: string[][], mapping: HistoryMapping, targetU
   const dateOnlyCount = new Map<number, number>();
   rows.forEach((r, ri) => {
     const exercise = cell(r, I.exercise);
-    if (!exercise) return skip('No exercise name');
+    if (!exercise) return skip('Sem nome de exercício');
     const dateRaw = cell(r, I.date) + (I.time >= 0 ? ` ${cell(r, I.time)}` : '');
     const d = parseDate(dateRaw, order);
-    if (!d) return skip('Unreadable date');
+    if (!d) return skip('Data ilegível');
     const reps = parseNum(cell(r, I.reps));
     const weightRaw = parseNum(cell(r, I.weight));
     if (!reps || reps <= 0) return skip(weightRaw || cell(r, I.weight) ? 'No reps' : 'No reps or weight (cardio, notes, timers)');
@@ -369,7 +361,7 @@ export function applyMapping(table: string[][], mapping: HistoryMapping, targetU
     })
     .sort((a, b) => a.startedAt - b.startedAt);
 
-  if (mapping.weightUnit == null && I.unit < 0) warnings.push(`The file doesn't say kg or lb; LiftLog assumed ${targetUnit}. Change it below if that's wrong.`);
+  if (mapping.weightUnit == null && I.unit < 0) warnings.push(`O arquivo não diz se é kg ou lb; o app assumiu ${targetUnit}. Mude abaixo se estiver errado.`);
   return { workouts, rows: rows.length, skipped, exerciseCounts, warnings };
 }
 
@@ -380,7 +372,7 @@ export function parseMappingText(text: string): HistoryMapping {
   const res = historyMappingSchema.safeParse(data);
   if (!res.success) {
     const i = res.error.issues[0];
-    throw new ProgramFormatError(`The mapping isn't valid: ${i.path.join('.') || 'root'} – ${i.message}`);
+    throw new ProgramFormatError(`O mapeamento não é válido: ${i.path.join('.') || 'raiz'} – ${i.message}`);
   }
   return res.data;
 }

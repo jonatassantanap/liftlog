@@ -223,6 +223,8 @@ export interface BodyweightEntry {
   id: ID;
   date: string; // YYYY-MM-DD (unique)
   weight: number;
+  /** Body-fat percentage (optional). */
+  bodyFat?: number;
   note?: string;
 }
 
@@ -236,6 +238,74 @@ export interface ProgressPhoto {
   thumb?: Blob;
   note?: string;
   createdAt: number;
+}
+
+// ---------------------------------------------------------------- nutrition / energy balance
+
+/** Grams of the four macronutrients tracked (no micronutrients). */
+export interface Macros {
+  protein: number;
+  carbs: number;
+  fat: number;
+  alcohol: number;
+}
+
+/** A saved food or drink ("Meus alimentos"); macros are per portion. */
+export interface Food extends Macros {
+  id: ID;
+  name: string;
+  portion: string;
+  /** 1 = favourite, 0 = not (number so Dexie can index it). */
+  favorite: 0 | 1;
+  usedCount: number;
+  createdAt: number;
+}
+
+/** One line of the food diary; macros are the grams actually eaten. */
+export interface FoodEntry extends Macros {
+  id: ID;
+  date: string; // YYYY-MM-DD
+  name: string;
+  /** Number of portions when logged from a saved food. */
+  quantity: number;
+  /** Copy of the food's per-portion macros at logging time (null = typed by hand). */
+  perServing: Macros | null;
+  portion: string;
+  foodId?: ID;
+  /** kcal typed by hand; undefined = 4P + 4C + 9F + 7A. */
+  kcalOverride?: number;
+  createdAt: number;
+}
+
+/** Calories burned by exercise on a day (counts toward energy expenditure). */
+export interface BurnEntry {
+  id: ID;
+  date: string;
+  name: string;
+  kcal: number;
+  durationMin?: number;
+  /** Set when it was logged from a completed workout (avoids double entries). */
+  workoutId?: ID;
+  createdAt: number;
+}
+
+export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'very' | 'extreme' | 'custom';
+
+export interface NutritionSettings {
+  /** Manual BMR in kcal/day. The owner's value: never changed automatically. */
+  bmr: number;
+  bmrConfigured: boolean;
+  /** Inputs for the optional Mifflin-St Jeor suggestion (weight always in kg). */
+  profile: { sex: 'M' | 'F'; age: number; heightCm: number; weightKg: number };
+  activity: {
+    enabled: boolean;
+    level: ActivityLevel;
+    customMode: 'factor' | 'kcal';
+    customFactor: number;
+    customKcal: number;
+  };
+  /** Thermic effect of food: % of each macro's calories (0–100). */
+  tef: Macros & { enabled: boolean };
 }
 
 // ---------------------------------------------------------------- AI (Phase 3)
@@ -320,4 +390,5 @@ export interface Settings {
   driveAutoBackup: boolean;
   lastDriveBackupAt?: number;
   ai: AISettings;
+  nutrition: NutritionSettings;
 }

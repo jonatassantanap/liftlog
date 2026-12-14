@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { Exercise } from '../db/types';
 import { draftExercise, matchExercise, type MatchStatus } from '../lib/exerciseMatch';
 import { uid } from '../lib/id';
-import { MUSCLE_LABEL } from '../lib/labels';
+import { EQUIPMENT_PT, MUSCLE_LABEL } from '../lib/labels';
 import type { NewExerciseSpec } from '../lib/programFormat';
 import { ExercisePickerModal } from './ExerciseBrowser';
 import { Button, Modal, cx } from './ui';
@@ -58,11 +58,11 @@ export function resolveRows(rows: MatchRow[], hintFor?: (name: string) => NewExe
 }
 
 const STATUS_UI: Record<string, { label: string; cls: string }> = {
-  exact: { label: 'Match', cls: 'bg-accent/15 text-accent' },
-  alias: { label: 'Match', cls: 'bg-accent/15 text-accent' },
-  fuzzy: { label: 'Check', cls: 'bg-amber-500/15 text-amber-400' },
-  picked: { label: 'Chosen', cls: 'bg-sky-500/15 text-sky-400' },
-  new: { label: 'New', cls: 'bg-fuchsia-500/15 text-fuchsia-400' },
+  exact: { label: 'Igual', cls: 'bg-accent/15 text-accent' },
+  alias: { label: 'Igual', cls: 'bg-accent/15 text-accent' },
+  fuzzy: { label: 'Conferir', cls: 'bg-amber-500/15 text-amber-400' },
+  picked: { label: 'Escolhido', cls: 'bg-sky-500/15 text-sky-400' },
+  new: { label: 'Novo', cls: 'bg-fuchsia-500/15 text-fuchsia-400' },
 };
 
 function rowState(r: MatchRow): keyof typeof STATUS_UI {
@@ -96,13 +96,13 @@ export function ExerciseMatchList({
   return (
     <section className="space-y-2">
       <div className="flex items-baseline justify-between px-1">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-300">Exercises</h2>
-        <span className={cx('text-xs', toCheck ? 'text-amber-400' : 'text-muted')}>{toCheck ? `${toCheck} to check` : 'All matched'}</span>
+        <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-300">Exercícios</h2>
+        <span className={cx('text-xs', toCheck ? 'text-amber-400' : 'text-muted')}>{toCheck ? `${toCheck} para conferir` : 'Tudo associado'}</span>
       </div>
       <ul className="divide-y divide-line/50 overflow-hidden rounded-2xl border border-line/60 bg-surface">
         {sorted.map((r) => {
           const st = rowState(r);
-          const target = r.resolution.kind === 'existing' ? byId.get(r.resolution.id)?.name : `Create “${r.name}”`;
+          const target = r.resolution.kind === 'existing' ? byId.get(r.resolution.id)?.name : `Criar “${r.name}”`;
           return (
             <li key={r.name}>
               <button type="button" onClick={() => setEditing(r)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2">
@@ -119,7 +119,7 @@ export function ExerciseMatchList({
           );
         })}
       </ul>
-      {footer ?? <p className="px-1 text-xs text-zinc-500">Tap an exercise to change what it's matched to.</p>}
+      {footer ?? <p className="px-1 text-xs text-zinc-500">Toque num exercício para mudar a associação.</p>}
 
       <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.name ?? ''}>
         {editing && (
@@ -132,11 +132,11 @@ export function ExerciseMatchList({
                   setEditing(null);
                 }}
               >
-                <Check size={18} /> Use “{byId.get(editing.suggestedId)?.name}”
+                <Check size={18} /> Usar “{byId.get(editing.suggestedId)?.name}”
               </Button>
             )}
             <Button className="justify-start" onClick={() => (setPicking(editing), setEditing(null))}>
-              <Search size={18} /> Pick from my library…
+              <Search size={18} /> Escolher da minha biblioteca…
             </Button>
             <Button
               className="justify-start"
@@ -145,15 +145,15 @@ export function ExerciseMatchList({
                 setEditing(null);
               }}
             >
-              <Plus size={18} /> Create new exercise “{editing.name}”
+              <Plus size={18} /> Criar exercício novo “{editing.name}”
             </Button>
             {(() => {
               const d = draftExercise(editing.name, hintFor?.(editing.name));
               return (
                 <p className="text-xs text-zinc-500">
-                  New exercise would be: {d.equipment.replace('_', ' ')}, {d.mechanic}
-                  {d.primaryMuscles.length ? `, ${d.primaryMuscles.map((m) => MUSCLE_LABEL[m]).join(', ')}` : ''}. You can edit it later in the
-                  exercise library.
+                  O exercício novo seria: {EQUIPMENT_PT[d.equipment]}, {d.mechanic === 'compound' ? 'composto' : 'isolado'}
+                  {d.primaryMuscles.length ? `, ${d.primaryMuscles.map((m) => MUSCLE_LABEL[m]).join(', ')}` : ''}. Dá para editar depois na
+                  biblioteca de exercícios.
                 </p>
               );
             })()}
@@ -163,7 +163,7 @@ export function ExerciseMatchList({
 
       <ExercisePickerModal
         open={!!picking}
-        title={`Match “${picking?.name ?? ''}” to…`}
+        title={`Associar “${picking?.name ?? ''}” a…`}
         onClose={() => setPicking(null)}
         onPick={(ex) => picking && setResolution(picking, { kind: 'existing', id: ex.id, status: 'exact' })}
       />

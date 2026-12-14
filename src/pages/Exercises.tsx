@@ -22,25 +22,25 @@ export default function ExercisesPage() {
 
   const remove = async (e: Exercise) => {
     if (await isExerciseInUse(e.id)) {
-      if (confirm(`"${e.name}" is used in a program or workout log. Archive it instead? (Hidden from pickers, history kept.)`)) {
+      if (confirm(`"${e.name}" é usado em algum programa ou treino registrado. Arquivar em vez de excluir? (Some das listas, o histórico fica.)`)) {
         await toggleArchive(e);
       }
       return;
     }
-    if (confirm(`Delete "${e.name}" permanently?`)) await db.exercises.delete(e.id);
+    if (confirm(`Excluir "${e.name}" para sempre?`)) await db.exercises.delete(e.id);
   };
 
   return (
     <>
       <PageHeader
         left={
-          <Link to="/progress" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Back">
+          <Link to="/progress" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Voltar">
             <ArrowLeft size={20} />
           </Link>
         }
-        title="Exercise library"
+        title="Biblioteca de exercícios"
         right={
-          <IconButton label={showArchived ? 'Hide archived' : 'Show archived'} onClick={() => setShowArchived((v) => !v)}>
+          <IconButton label={showArchived ? 'Esconder arquivados' : 'Mostrar arquivados'} onClick={() => setShowArchived((v) => !v)}>
             {showArchived ? <ArchiveRestore size={20} className="text-accent" /> : <Archive size={20} />}
           </IconButton>
         }
@@ -53,15 +53,15 @@ export default function ExercisesPage() {
           renderRight={(e) => (
             <div className="flex pr-2">
               {e.archived ? (
-                <IconButton label="Unarchive" onClick={() => toggleArchive(e)}>
+                <IconButton label="Desarquivar" onClick={() => toggleArchive(e)}>
                   <ArchiveRestore size={18} />
                 </IconButton>
               ) : e.isCustom ? (
-                <IconButton label="Delete" onClick={() => remove(e)}>
+                <IconButton label="Excluir" onClick={() => remove(e)}>
                   <Trash2 size={18} />
                 </IconButton>
               ) : (
-                <IconButton label="Archive" onClick={() => toggleArchive(e)}>
+                <IconButton label="Arquivar" onClick={() => toggleArchive(e)}>
                   <Archive size={18} />
                 </IconButton>
               )}

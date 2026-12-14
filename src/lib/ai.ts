@@ -22,8 +22,8 @@ const BETAS = ['server-side-fallback-2026-07-01'];
 export class AIError extends Error {}
 
 async function client(ai: Settings['ai']): Promise<Anthropic> {
-  if (!ai.apiKey) throw new AIError('Add your Anthropic API key in Settings → AI assistant first.');
-  if (!navigator.onLine) throw new AIError("You're offline. The AI features need an internet connection.");
+  if (!ai.apiKey) throw new AIError('Primeiro adicione sua chave da API da Anthropic em Ajustes → Assistente de IA.');
+  if (!navigator.onLine) throw new AIError('Você está sem internet. Os recursos de IA precisam de conexão.');
   const { default: AnthropicSDK } = await import('@anthropic-ai/sdk');
   // The key lives only on this device; the browser talks to Anthropic directly.
   return new AnthropicSDK({ apiKey: ai.apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
@@ -33,17 +33,17 @@ async function client(ai: Settings['ai']): Promise<Anthropic> {
 export async function aiErrorMessage(e: unknown): Promise<string> {
   if (e instanceof AIError) return e.message;
   const { default: A } = await import('@anthropic-ai/sdk');
-  if (e instanceof A.AuthenticationError) return 'Your API key was rejected. Check it in Settings → AI assistant.';
-  if (e instanceof A.PermissionDeniedError) return "Your API key doesn't have access to this model.";
-  if (e instanceof A.NotFoundError) return 'Model not found. Check the model name in Settings → AI assistant.';
-  if (e instanceof A.RateLimitError) return 'Rate limited by Anthropic. Wait a moment and try again.';
+  if (e instanceof A.AuthenticationError) return 'Sua chave da API foi recusada. Confira em Ajustes → Assistente de IA.';
+  if (e instanceof A.PermissionDeniedError) return 'Sua chave da API não tem acesso a este modelo.';
+  if (e instanceof A.NotFoundError) return 'Modelo não encontrado. Confira o nome do modelo em Ajustes → Assistente de IA.';
+  if (e instanceof A.RateLimitError) return 'A Anthropic limitou as chamadas. Espere um pouco e tente de novo.';
   if (e instanceof A.BadRequestError) {
-    if (/credit balance/i.test(e.message)) return 'Your Anthropic account is out of credits (console.anthropic.com → Billing).';
-    return `The request was rejected: ${e.message}`;
+    if (/credit balance/i.test(e.message)) return 'Sua conta da Anthropic está sem créditos (console.anthropic.com → Billing).';
+    return `O pedido foi recusado: ${e.message}`;
   }
-  if (e instanceof A.APIConnectionError) return "Couldn't reach Anthropic. Check your connection and try again.";
-  if (e instanceof A.APIUserAbortError) return 'Stopped.';
-  if (e instanceof A.APIError) return `Anthropic error ${e.status ?? ''}: ${e.message}`;
+  if (e instanceof A.APIConnectionError) return 'Não consegui falar com a Anthropic. Confira a conexão e tente de novo.';
+  if (e instanceof A.APIUserAbortError) return 'Interrompido.';
+  if (e instanceof A.APIError) return `Erro da Anthropic ${e.status ?? ''}: ${e.message}`;
   return (e as Error)?.message ?? 'Something went wrong.';
 }
 
@@ -205,9 +205,9 @@ export async function extractProgram(
     system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: `${intro}\n\n<source>\n${opts.source}\n</source>` }],
   });
-  if (res.stop_reason === 'refusal') throw new AIError('The AI declined to convert this. Try different text.');
-  if (res.stop_reason === 'max_tokens') throw new AIError('The program was too long to convert in one go. Try importing fewer weeks or one sheet at a time.');
-  if (!res.parsed_output) throw new AIError("The AI's answer didn't fit the program format. Try again.");
+  if (res.stop_reason === 'refusal') throw new AIError('A IA se recusou a converter isso. Tente outro texto.');
+  if (res.stop_reason === 'max_tokens') throw new AIError('O programa era longo demais para converter de uma vez. Tente menos semanas ou uma aba da planilha por vez.');
+  if (!res.parsed_output) throw new AIError('A resposta da IA não seguiu o formato de programa. Tente de novo.');
   return { file: aiProgramToFile(res.parsed_output), notes: res.parsed_output.notes };
 }
 
@@ -238,7 +238,7 @@ export async function spreadsheetToText(file: File): Promise<string> {
       .join('\n\n');
   }
   if (name.endsWith('.xls') || name.endsWith('.numbers') || name.endsWith('.ods')) {
-    throw new AIError('This file type isn\'t supported. In your spreadsheet app, use "Export / Download as" → .xlsx or .csv.');
+    throw new AIError('Esse tipo de arquivo não é suportado. No app de planilhas, use "Exportar / Baixar como" → .xlsx ou .csv.');
   }
   return file.text(); // .csv, .tsv, .txt, .md
 }
@@ -285,8 +285,8 @@ export async function extractHistoryMapping(ai: Settings['ai'], prompt: string) 
     system: 'You map workout-log CSV exports onto LiftLog\'s import mapping. Use exact header names from the file. Map exercise names to the exact LiftLog library names only when they are the same movement.',
     messages: [{ role: 'user', content: prompt }],
   });
-  if (res.stop_reason === 'refusal') throw new AIError('The AI declined to map this file.');
-  if (res.stop_reason === 'max_tokens') throw new AIError('The answer was cut off. Try again, or use the copy-to-chat option.');
-  if (!res.parsed_output) throw new AIError("The AI's answer didn't fit the mapping format. Try again.");
+  if (res.stop_reason === 'refusal') throw new AIError('A IA se recusou a mapear este arquivo.');
+  if (res.stop_reason === 'max_tokens') throw new AIError('A resposta veio cortada. Tente de novo ou use a opção de copiar para um chat.');
+  if (!res.parsed_output) throw new AIError('A resposta da IA não seguiu o formato de mapeamento. Tente de novo.');
   return res.parsed_output;
 }

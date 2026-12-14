@@ -44,7 +44,7 @@ export function BackupButton({ includePhotos = false, onDone, label, className }
     try {
       await backupToDrive();
       setState('done');
-      toast('Backed up to Google Drive (LiftLog Backups folder).');
+      toast('Backup salvo no Google Drive (pasta LiftLog Backups).');
       onDone?.();
     } catch (e) {
       setState('idle');
@@ -56,7 +56,7 @@ export function BackupButton({ includePhotos = false, onDone, label, className }
     return (
       <Button variant={state === 'done' ? 'secondary' : 'primary'} className={className} disabled={!file} onClick={share}>
         {!file ? <Loader2 size={18} className="animate-spin" /> : <CloudUpload size={18} />}
-        {state === 'done' ? 'Backed up ✓' : (label ?? 'Back up now')}
+        {state === 'done' ? 'Backup feito ✓' : (label ?? 'Fazer backup agora')}
       </Button>
     );
   }
@@ -65,11 +65,11 @@ export function BackupButton({ includePhotos = false, onDone, label, className }
     <div className={cx('space-y-1', className)}>
       <Button variant={state === 'done' ? 'secondary' : 'primary'} className="w-full" disabled={state === 'busy'} onClick={toDrive}>
         {state === 'busy' ? <Loader2 size={18} className="animate-spin" /> : <CloudUpload size={18} />}
-        {state === 'done' ? 'Saved to Google Drive ✓' : state === 'busy' ? 'Uploading…' : (label ?? 'Back up to Google Drive')}
+        {state === 'done' ? 'Salvo no Google Drive ✓' : state === 'busy' ? 'Enviando…' : (label ?? 'Backup no Google Drive')}
       </Button>
       {state !== 'done' && (
         <button type="button" className="w-full text-center text-xs text-muted underline" disabled={!file} onClick={share}>
-          Other ways (Files, email…)
+          Outras formas (Arquivos, e-mail…)
         </button>
       )}
     </div>

@@ -1,13 +1,14 @@
-import { CalendarRange, ChartLine, House, PersonStanding, Settings } from 'lucide-react';
+import { Apple, CalendarRange, ChartLine, House, PersonStanding, Settings } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cx } from './ui';
 
 const TABS = [
-  { to: '/', label: 'Home', icon: House, end: true },
-  { to: '/programs', label: 'Programs', icon: CalendarRange },
-  { to: '/progress', label: 'Progress', icon: ChartLine },
-  { to: '/body', label: 'Body', icon: PersonStanding },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/', label: 'Início', icon: House, end: true },
+  { to: '/programs', label: 'Programas', icon: CalendarRange },
+  { to: '/progress', label: 'Progresso', icon: ChartLine },
+  { to: '/nutrition', label: 'Nutrição', icon: Apple },
+  { to: '/body', label: 'Corpo', icon: PersonStanding },
+  { to: '/settings', label: 'Ajustes', icon: Settings },
 ];
 
 export function BottomNav() {
@@ -20,7 +21,7 @@ export function BottomNav() {
             to={to}
             end={end}
             className={({ isActive }) =>
-              cx('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold', isActive ? 'text-accent' : 'text-zinc-500')
+              cx('flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[10.5px] font-semibold', isActive ? 'text-accent' : 'text-zinc-500')
             }
           >
             <Icon size={22} />

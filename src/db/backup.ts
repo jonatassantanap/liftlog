@@ -22,6 +22,10 @@ const BackupSchema = z.object({
     photos: rows,
     aiConversations: rows,
     settings: rows,
+    // Added with nutrition (v4); older backups don't have them.
+    foods: rows.default([]),
+    foodEntries: rows.default([]),
+    burns: rows.default([]),
   }),
 });
 
@@ -52,7 +56,7 @@ export interface ExportOptions {
 }
 
 export async function exportBackup({ includePhotos = true, stripApiKey = true }: ExportOptions = {}) {
-  const [exercises, programs, workouts, setLogs, bodyweights, photos, aiConversations, settings] = await Promise.all([
+  const [exercises, programs, workouts, setLogs, bodyweights, photos, aiConversations, settings, foods, foodEntries, burns] = await Promise.all([
     db.exercises.toArray(),
     db.programs.toArray(),
     db.workouts.toArray(),
@@ -61,6 +65,9 @@ export async function exportBackup({ includePhotos = true, stripApiKey = true }:
     includePhotos ? db.photos.toArray() : Promise.resolve([] as ProgressPhoto[]),
     db.aiConversations.toArray(),
     db.settings.toArray(),
+    db.foods.toArray(),
+    db.foodEntries.toArray(),
+    db.burns.toArray(),
   ]);
 
   const serializedPhotos: SerializedPhoto[] = await Promise.all(
@@ -86,6 +93,9 @@ export async function exportBackup({ includePhotos = true, stripApiKey = true }:
       photos: serializedPhotos,
       aiConversations,
       settings: safeSettings,
+      foods,
+      foodEntries,
+      burns,
     },
   };
 }
@@ -95,7 +105,7 @@ export async function backupFile(opts?: ExportOptions): Promise<File> {
   const data = await exportBackup(opts);
   const d = new Date();
   const stamp = `${d.toISOString().slice(0, 10)}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
-  return new File([JSON.stringify(data)], `liftlog-backup-${stamp}.json`, { type: 'application/json' });
+  return new File([JSON.stringify(data)], `healthlog-backup-${stamp}.json`, { type: 'application/json' });
 }
 
 function download(file: File) {
@@ -126,7 +136,7 @@ export const canShareFiles = (file?: File) => {
 export async function saveBackupFile(file: File): Promise<boolean> {
   if (canShareFiles(file)) {
     try {
-      await navigator.share({ files: [file], title: 'LiftLog backup' });
+      await navigator.share({ files: [file], title: 'Backup do HealthLog' });
     } catch (e) {
       if ((e as DOMException).name === 'AbortError') return false;
       download(file); // share refused (e.g. gesture expired) → download instead
@@ -147,7 +157,7 @@ export function parseBackup(json: unknown): Backup {
   const res = BackupSchema.safeParse(json);
   if (!res.success) {
     const issue = res.error.issues[0];
-    throw new Error(`Not a valid LiftLog backup: ${issue.path.join('.') || 'root'} – ${issue.message}`);
+    throw new Error(`Não é um backup válido do HealthLog/LiftLog: ${issue.path.join('.') || 'raiz'} – ${issue.message}`);
   }
   return res.data;
 }
@@ -168,7 +178,7 @@ export async function importBackup(json: unknown): Promise<{ counts: Record<stri
   );
   const currentKey = (await db.settings.get('app'))?.ai?.apiKey ?? '';
 
-  const tables = [db.exercises, db.programs, db.workouts, db.setLogs, db.bodyweights, db.photos, db.aiConversations, db.settings];
+  const tables = [db.exercises, db.programs, db.workouts, db.setLogs, db.bodyweights, db.photos, db.aiConversations, db.settings, db.foods, db.foodEntries, db.burns];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((tb) => tb.clear()));
     /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -179,6 +189,9 @@ export async function importBackup(json: unknown): Promise<{ counts: Record<stri
     await db.bodyweights.bulkPut(t.bodyweights as any);
     await db.photos.bulkPut(photos as any);
     await db.aiConversations.bulkPut(t.aiConversations as any);
+    await db.foods.bulkPut(t.foods as any);
+    await db.foodEntries.bulkPut(t.foodEntries as any);
+    await db.burns.bulkPut(t.burns as any);
     await db.settings.bulkPut(
       (t.settings as any[]).map((s) => (s.ai && !s.ai.apiKey ? { ...s, ai: { ...s.ai, apiKey: currentKey } } : s)),
     );

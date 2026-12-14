@@ -139,7 +139,7 @@ export async function startProgramWorkout(programId: string, weekIndex: number, 
   const settings = await getSettings();
   const program = await db.programs.get(programId);
   const day = program?.weeks[weekIndex]?.days.find((d) => d.dayKey === dayKey);
-  if (!program || !day) throw new Error('Program day not found');
+  if (!program || !day) throw new Error('Dia do programa não encontrado');
   const workoutId = uid();
   const ctx: BuildCtx = { workoutId, settings, program };
   const built: Array<{ we: WorkoutExercise; logs: SetLog[] }> = [];
@@ -166,7 +166,7 @@ export async function startEmptyWorkout(): Promise<string> {
   const d = new Date();
   await db.workouts.add({
     id,
-    name: `Workout · ${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`,
+    name: `Treino · ${d.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })}`,
     status: 'active',
     exercises: [],
     startedAt: d.getTime(),

@@ -5,7 +5,7 @@ import { exportHistoryCsv, listImports, recomputePRs, undoImport } from '../lib/
 import { downloadText } from '../lib/programExport';
 import { Download, Eye, EyeOff, HardDrive, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Card, Field, IconButton, Input, NumberInput, PageHeader, Select, cx } from '../components/ui';
+import { Button, Field, IconButton, Input, NumberInput, PageHeader, Section, Segmented, Select, Toggle, cx } from '../components/ui';
 import { downloadBackup, importBackup } from '../db/backup';
 import { db, updateSettings } from '../db/db';
 import { useSettings } from '../db/hooks';
@@ -54,8 +54,8 @@ export default function SettingsPage() {
     if (unit === s.unit) return;
     const logged = await db.setLogs.count();
     const msg = logged
-      ? `Convert all ${logged} logged sets, bodyweights, bars and plates from ${s.unit} to ${unit}?\n\nCancel = just switch the label.`
-      : `Switch to ${unit}? Bar weights will be converted and plates reset to a standard ${unit} set.`;
+      ? `Converter as ${logged} séries registradas, pesagens, barras e anilhas de ${s.unit} para ${unit}?\n\nCancelar = só trocar o rótulo.`
+      : `Mudar para ${unit}? O peso das barras será convertido e as anilhas voltam a um jogo padrão em ${unit}.`;
     if (confirm(msg)) {
       await convertAllWeights(s.unit, unit, s);
       if (!logged) await set({ plates: unit === 'lb' ? LB_PLATES : KG_PLATES });
@@ -66,43 +66,43 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader title="Ajustes" />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
-        <Section title="Training">
+        <Section title="Treino">
           <div className="grid grid-cols-2 gap-3">
-            <Field group label="Units">
+            <Field group label="Unidade">
               <Segmented value={s.unit} options={['kg', 'lb']} onChange={(v) => changeUnit(v as WeightUnit)} />
             </Field>
-            <Field group label="Intensity display">
+            <Field group label="Mostrar intensidade como">
               <Segmented value={s.intensityDisplay} options={['rpe', 'rir']} labels={['RPE', 'RIR']} onChange={(v) => set({ intensityDisplay: v as 'rpe' | 'rir' })} />
             </Field>
-            <Field label="Default rest (sec)">
+            <Field label="Descanso padrão (seg)">
               <NumberInput value={s.defaultRestSec} step={15} min={0} onValue={(v) => set({ defaultRestSec: v ?? 0 })} className="h-11" />
             </Field>
-            <Field label="e1RM formula">
+            <Field label="Fórmula do 1RM est.">
               <Select value={s.e1rmFormula} onChange={(e) => set({ e1rmFormula: e.target.value as Settings['e1rmFormula'] })}>
                 <option value="epley">Epley</option>
                 <option value="brzycki">Brzycki</option>
               </Select>
             </Field>
           </div>
-          <Field group label="PR baseline date" hint="PR badges only consider sets on/after this date. History is never deleted.">
+          <Field group label="Contar recordes a partir de" hint="Os selos de recorde só consideram séries desta data em diante. O histórico nunca é apagado.">
             <div className="flex gap-2">
               <Input type="date" value={s.prBaselineDate ?? ''} onChange={(e) => changeBaseline(e.target.value || undefined)} />
               {s.prBaselineDate && (
-                <Button onClick={() => changeBaseline(undefined)} aria-label="Clear baseline">
+                <Button onClick={() => changeBaseline(undefined)} aria-label="Limpar data">
                   <X size={16} />
                 </Button>
               )}
             </div>
           </Field>
           <div className="flex gap-4 text-sm">
-            <Toggle label="Rest timer sound" checked={s.restTimerSound} onChange={(v) => set({ restTimerSound: v })} />
-            <Toggle label="Vibrate" checked={s.restTimerVibrate} onChange={(v) => set({ restTimerVibrate: v })} />
+            <Toggle label="Som do descanso" checked={s.restTimerSound} onChange={(v) => set({ restTimerSound: v })} />
+            <Toggle label="Vibrar" checked={s.restTimerVibrate} onChange={(v) => set({ restTimerVibrate: v })} />
           </div>
         </Section>
 
-        <Section title="Barbells">
+        <Section title="Barras">
           {s.barbells.map((b) => (
             <div key={b.id} className="flex items-center gap-2">
               <input
@@ -111,7 +111,7 @@ export default function SettingsPage() {
                 checked={s.defaultBarbellId === b.id}
                 onChange={() => set({ defaultBarbellId: b.id })}
                 className="h-5 w-5 accent-lime-400"
-                aria-label={`Default bar: ${b.name}`}
+                aria-label={`Barra padrão: ${b.name}`}
               />
               <Input
                 value={b.name}
@@ -126,7 +126,7 @@ export default function SettingsPage() {
               />
               <span className="text-sm text-muted">{s.unit}</span>
               <IconButton
-                label="Remove bar"
+                label="Remover barra"
                 disabled={s.barbells.length <= 1}
                 onClick={() => {
                   const barbells = s.barbells.filter((x) => x.id !== b.id);
@@ -137,17 +137,17 @@ export default function SettingsPage() {
               </IconButton>
             </div>
           ))}
-          <Button size="sm" onClick={() => set({ barbells: [...s.barbells, { id: uid(), name: 'New bar', weight: s.unit === 'kg' ? 20 : 45 }] })}>
-            <Plus size={16} /> Add bar
+          <Button size="sm" onClick={() => set({ barbells: [...s.barbells, { id: uid(), name: 'Nova barra', weight: s.unit === 'kg' ? 20 : 45 }] })}>
+            <Plus size={16} /> Adicionar barra
           </Button>
-          <p className="text-xs text-zinc-500">The selected bar is the default in the plate calculator.</p>
+          <p className="text-xs text-zinc-500">A barra marcada é a padrão na calculadora de anilhas.</p>
         </Section>
 
-        <Section title="Plate inventory">
-          <p className="text-xs text-muted">Total plates you own (both sides). The calculator only uses pairs.</p>
+        <Section title="Anilhas disponíveis">
+          <p className="text-xs text-muted">Total de anilhas que você tem (dos dois lados). A calculadora só usa pares.</p>
           <div className="grid grid-cols-[1fr_1fr_2.25rem] gap-2 text-[11px] font-semibold uppercase text-muted">
-            <span>Weight ({s.unit})</span>
-            <span>Count</span>
+            <span>Peso ({s.unit})</span>
+            <span>Quantidade</span>
             <span />
           </div>
           {[...s.plates]
@@ -167,18 +167,18 @@ export default function SettingsPage() {
                   min={0}
                   onValue={(v) => set({ plates: s.plates.map((x, k) => (k === i ? { ...x, count: v ?? 0 } : x)) })}
                 />
-                <IconButton label="Remove plate" onClick={() => set({ plates: s.plates.filter((_, k) => k !== i) })}>
+                <IconButton label="Remover anilha" onClick={() => set({ plates: s.plates.filter((_, k) => k !== i) })}>
                   <Trash2 size={16} />
                 </IconButton>
               </div>
             ))}
           <Button size="sm" onClick={() => set({ plates: [...s.plates, { weight: 0.5, count: 2 }] })}>
-            <Plus size={16} /> Add plate
+            <Plus size={16} /> Adicionar anilha
           </Button>
         </Section>
 
-        <Section title="Warm-up templates">
-          <p className="text-xs text-muted">Percent of the first working set's weight. 0% = empty bar.</p>
+        <Section title="Modelos de aquecimento">
+          <p className="text-xs text-muted">Percentual da carga da primeira série válida. 0% = barra vazia.</p>
           {s.warmupTemplates.map((t) => (
             <WarmupTemplateEditor
               key={t.id}
@@ -202,12 +202,12 @@ export default function SettingsPage() {
               set({
                 warmupTemplates: [
                   ...s.warmupTemplates,
-                  { id: uid(), name: 'New template', steps: [{ percent: 50, reps: 5 }, { percent: 75, reps: 3 }] },
+                  { id: uid(), name: 'Novo modelo', steps: [{ percent: 50, reps: 5 }, { percent: 75, reps: 3 }] },
                 ],
               })
             }
           >
-            <Plus size={16} /> Add template
+            <Plus size={16} /> Adicionar modelo
           </Button>
         </Section>
 
@@ -221,51 +221,6 @@ export default function SettingsPage() {
 }
 
 // ---------------------------------------------------------------- pieces
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <Card className="space-y-3">
-      <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-300">{title}</h2>
-      {children}
-    </Card>
-  );
-}
-
-function Segmented({
-  value,
-  options,
-  labels,
-  onChange,
-}: {
-  value: string;
-  options: string[];
-  labels?: string[];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="flex h-11 rounded-xl bg-bg p-1">
-      {options.map((o, i) => (
-        <button
-          key={o}
-          type="button"
-          onClick={() => onChange(o)}
-          className={cx('flex-1 rounded-lg text-sm font-bold', value === o ? 'bg-accent text-accent-ink' : 'text-zinc-400')}
-        >
-          {labels?.[i] ?? o}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex items-center gap-2">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 accent-lime-400" />
-      {label}
-    </label>
-  );
-}
 
 function WarmupTemplateEditor({
   template: t,
@@ -287,9 +242,9 @@ function WarmupTemplateEditor({
       <div className="flex items-center gap-2">
         <Input value={t.name} onChange={(e) => onChange({ ...t, name: e.target.value })} className="h-9" />
         <Button size="sm" variant={isDefault ? 'primary' : 'secondary'} onClick={onMakeDefault}>
-          {isDefault ? 'Default' : 'Set default'}
+          {isDefault ? 'Padrão' : 'Tornar padrão'}
         </Button>
-        <IconButton label="Delete template" disabled={!canDelete} onClick={onDelete}>
+        <IconButton label="Excluir modelo" disabled={!canDelete} onClick={onDelete}>
           <Trash2 size={16} />
         </IconButton>
       </div>
@@ -303,7 +258,7 @@ function WarmupTemplateEditor({
               step={5}
               className="h-8 w-14"
               onValue={(v) => onChange({ ...t, steps: t.steps.map((x, k) => (k === i ? { ...x, percent: v ?? 0 } : x)) })}
-              aria-label="Percent"
+              aria-label="Percentual"
             />
             <span className="text-xs text-muted">%×</span>
             <NumberInput
@@ -313,7 +268,7 @@ function WarmupTemplateEditor({
               onValue={(v) => onChange({ ...t, steps: t.steps.map((x, k) => (k === i ? { ...x, reps: v ?? 1 } : x)) })}
               aria-label="Reps"
             />
-            <IconButton label="Remove step" className="h-7 w-7" onClick={() => onChange({ ...t, steps: t.steps.filter((_, k) => k !== i) })}>
+            <IconButton label="Remover etapa" className="h-7 w-7" onClick={() => onChange({ ...t, steps: t.steps.filter((_, k) => k !== i) })}>
               <X size={14} />
             </IconButton>
           </div>
@@ -327,9 +282,9 @@ function WarmupTemplateEditor({
 }
 
 const MODELS = [
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (recommended)' },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (cheaper)' },
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (cheapest)' },
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (recomendado)' },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (mais barato)' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (o mais barato)' },
 ];
 
 function AISection({ s }: { s: Settings }) {
@@ -342,12 +297,12 @@ function AISection({ s }: { s: Settings }) {
   };
   const custom = !MODELS.some((m) => m.id === s.ai.model);
   return (
-    <Section title="AI assistant (Claude)">
+    <Section title="Assistente de IA (Claude)">
       <p className="text-xs text-muted">
-        Optional. Lets LiftLog read spreadsheets and messy text by itself, without copy-pasting into a chat. Get a key at <b>console.anthropic.com</b> → API keys (you pay Anthropic per
-        use, usually cents). The key is stored only on this device, sent only to Anthropic, and left out of backups by default.
+        Opcional. Deixa o HealthLog ler planilhas e textos bagunçados sozinho, sem copiar e colar num chat. Crie uma chave em <b>console.anthropic.com</b> → API keys (você paga a Anthropic
+        por uso, geralmente centavos). A chave fica só neste aparelho, é enviada só para a Anthropic e, por padrão, fica fora dos backups.
       </p>
-      <Field group label="API key">
+      <Field group label="Chave de API">
         <div className="flex gap-2">
           <Input
             type={show ? 'text' : 'password'}
@@ -357,12 +312,12 @@ function AISection({ s }: { s: Settings }) {
             autoComplete="off"
             spellCheck={false}
           />
-          <IconButton label={show ? 'Hide key' : 'Show key'} className="h-11 w-11" onClick={() => setShow((v) => !v)}>
+          <IconButton label={show ? 'Esconder chave' : 'Mostrar chave'} className="h-11 w-11" onClick={() => setShow((v) => !v)}>
             {show ? <EyeOff size={18} /> : <Eye size={18} />}
           </IconButton>
         </div>
       </Field>
-      <Field label="Model">
+      <Field label="Modelo">
         <Select value={custom ? '__custom' : s.ai.model} onChange={(e) => e.target.value !== '__custom' && setAI({ model: e.target.value })}>
           {MODELS.map((m) => (
             <option key={m.id} value={m.id}>
@@ -379,7 +334,7 @@ function AISection({ s }: { s: Settings }) {
           setTesting(true);
           try {
             const { testConnection } = await import('../lib/ai');
-            setTest({ ok: true, msg: `Connected: ${await testConnection(s.ai)}` });
+            setTest({ ok: true, msg: `Conectado: ${await testConnection(s.ai)}` });
           } catch (e) {
             const { aiErrorMessage } = await import('../lib/ai');
             setTest({ ok: false, msg: await aiErrorMessage(e) });
@@ -388,7 +343,7 @@ function AISection({ s }: { s: Settings }) {
           }
         }}
       >
-        {testing ? 'Testing…' : 'Test key'}
+        {testing ? 'Testando…' : 'Testar chave'}
       </Button>
       {test && <p className={cx('text-sm', test.ok ? 'text-accent' : 'text-danger')}>{test.msg}</p>}
     </Section>
@@ -408,7 +363,7 @@ function BackupSection() {
   useEffect(() => {
     navigator.storage?.persisted?.().then(setPersisted);
     navigator.storage?.estimate?.().then((e) => {
-      if (e.usage != null) setUsage(`${(e.usage / 1024 / 1024).toFixed(1)} MB used`);
+      if (e.usage != null) setUsage(`${(e.usage / 1024 / 1024).toFixed(1).replace('.', ',')} MB em uso`);
     });
   }, []);
 
@@ -416,23 +371,23 @@ function BackupSection() {
     setBusy(true);
     try {
       await downloadBackup({ includePhotos, stripApiKey: !includeKey });
-      setMsg('Backup downloaded.');
+      setMsg('Backup baixado.');
     } catch (e) {
-      setMsg(`Export failed: ${(e as Error).message}`);
+      setMsg(`Falha ao exportar: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
   };
 
   const onImport = async (file: File) => {
-    if (!confirm('Importing REPLACES all data on this device with the backup. Continue?')) return;
+    if (!confirm('Importar SUBSTITUI todos os dados deste aparelho pelos do backup. Continuar?')) return;
     setBusy(true);
     try {
       const json = JSON.parse(await file.text());
       const { counts } = await importBackup(json);
-      setMsg(`Imported: ${counts.programs} programs, ${counts.workouts} workouts, ${counts.setLogs} sets, ${counts.exercises} exercises.`);
+      setMsg(`Importado: ${counts.programs} programas, ${counts.workouts} treinos, ${counts.setLogs} séries, ${counts.exercises} exercícios, ${counts.foodEntries ?? 0} registros de alimentação.`);
     } catch (e) {
-      setMsg(`Import failed: ${(e as Error).message}`);
+      setMsg(`Falha ao importar: ${(e as Error).message}`);
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -440,13 +395,13 @@ function BackupSection() {
   };
 
   return (
-    <Section title="Data & backup">
+    <Section title="Dados e backup">
       <div className="grid grid-cols-2 gap-2">
         <Button variant="primary" disabled={busy} onClick={onExport}>
-          <Download size={18} /> Back up now
+          <Download size={18} /> Fazer backup agora
         </Button>
         <Button disabled={busy} onClick={() => fileRef.current?.click()}>
-          <Upload size={18} /> Import JSON
+          <Upload size={18} /> Importar JSON
         </Button>
       </div>
       <input
@@ -457,24 +412,24 @@ function BackupSection() {
         onChange={(e) => e.target.files?.[0] && onImport(e.target.files[0])}
       />
       <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        <Toggle label="Include photos" checked={includePhotos} onChange={setIncludePhotos} />
-        <Toggle label="Include API key" checked={includeKey} onChange={setIncludeKey} />
-        <Toggle label="Offer a backup after each workout" checked={s.backupAfterWorkout} onChange={(v) => updateSettings({ backupAfterWorkout: v })} />
+        <Toggle label="Incluir fotos" checked={includePhotos} onChange={setIncludePhotos} />
+        <Toggle label="Incluir chave de API" checked={includeKey} onChange={setIncludeKey} />
+        <Toggle label="Oferecer backup após cada treino" checked={s.backupAfterWorkout} onChange={(v) => updateSettings({ backupAfterWorkout: v })} />
       </div>
       <p className="text-xs text-muted">
-        Last backup: {s.lastBackupAt ? new Date(s.lastBackupAt).toLocaleString() : 'never'}. On iPhone, choose <b>Save to Files → iCloud Drive</b> so the
-        copy survives losing the phone. To restore on a new phone, install LiftLog and use Import JSON.
+        Último backup: {s.lastBackupAt ? new Date(s.lastBackupAt).toLocaleString('pt-BR') : 'nunca'}. No iPhone, escolha <b>Salvar em Arquivos → iCloud Drive</b> para a
+        cópia sobreviver se você perder o celular. Para restaurar num celular novo, instale o HealthLog e use Importar JSON.
       </p>
       {msg && <p className="text-sm text-accent">{msg}</p>}
       <div className="flex items-center gap-2 rounded-xl bg-bg p-3 text-xs text-muted">
         <HardDrive size={16} className="shrink-0" />
         <span className="flex-1">
-          {persisted ? 'Persistent storage granted — the browser will not evict your data.' : 'Storage may be cleared by the browser under pressure.'}
+          {persisted ? 'Armazenamento persistente liberado: o navegador não vai apagar seus dados.' : 'O navegador pode limpar o armazenamento se faltar espaço.'}
           {usage && ` ${usage}.`}
         </span>
         {persisted === false && (
           <Button size="sm" onClick={() => navigator.storage.persist().then(setPersisted)}>
-            Request
+            Pedir
           </Button>
         )}
       </div>
@@ -486,12 +441,12 @@ function HistorySection() {
   const imports = useLiveQuery(() => listImports(), []);
   const [busy, setBusy] = useState(false);
   return (
-    <Section title="Workout history">
-      <p className="text-xs text-muted">Bring years of workouts from another app (Strong, Hevy, spreadsheets…), or take yours elsewhere.</p>
+    <Section title="Histórico de treinos">
+      <p className="text-xs text-muted">Traga anos de treinos de outro app (Strong, Hevy, planilhas…) ou leve os seus para outro lugar.</p>
       <div className="grid grid-cols-2 gap-2">
         <Link to="/history/import">
           <Button className="w-full">
-            <Upload size={18} /> Import history
+            <Upload size={18} /> Importar histórico
           </Button>
         </Link>
         <Button
@@ -505,7 +460,7 @@ function HistorySection() {
             }
           }}
         >
-          <Download size={18} /> Export CSV
+          <Download size={18} /> Exportar CSV
         </Button>
       </div>
       {!!imports?.length && (
@@ -515,7 +470,7 @@ function HistorySection() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{i.label}</p>
                 <p className="text-xs text-muted">
-                  {i.workouts} workouts · {new Date(i.from).toLocaleDateString()} – {new Date(i.to).toLocaleDateString()}
+                  {i.workouts} treinos · {new Date(i.from).toLocaleDateString('pt-BR')} – {new Date(i.to).toLocaleDateString('pt-BR')}
                 </p>
               </div>
               <Button
@@ -523,7 +478,7 @@ function HistorySection() {
                 variant="danger"
                 disabled={busy}
                 onClick={async () => {
-                  if (!confirm(`Remove the ${i.workouts} workouts from this import? Workouts you logged in LiftLog are not affected.`)) return;
+                  if (!confirm(`Remover os ${i.workouts} treinos desta importação? Os treinos que você registrou no app não são afetados.`)) return;
                   setBusy(true);
                   try {
                     await undoImport(i.importId);
@@ -532,7 +487,7 @@ function HistorySection() {
                   }
                 }}
               >
-                Undo
+                Desfazer
               </Button>
             </li>
           ))}
@@ -557,7 +512,7 @@ function CopyValue({ value }: { value: string }) {
           }
         }}
       >
-        {ok ? 'Copied' : 'Copy'}
+        {ok ? 'Copiado' : 'Copiar'}
       </Button>
     </span>
   );
@@ -574,39 +529,39 @@ function DriveSection() {
   const saveId = (v: string) => updateSettings({ googleClientId: v.trim() || undefined });
 
   return (
-    <Section title="Google Drive backup">
+    <Section title="Backup no Google Drive">
       <p className="text-xs text-muted">
-        Back up straight into a <b>LiftLog Backups</b> folder in your Google Drive, automatically after workouts when you're signed in.
-        LiftLog can only see the files it creates there. Google needs a one-time setup (about 10 minutes) because every app that uses Drive
-        needs its own "client ID".
+        Faz backup direto numa pasta <b>LiftLog Backups</b> do seu Google Drive, automaticamente após os treinos quando você está conectado.
+        O app só enxerga os arquivos que ele mesmo cria lá. O Google exige uma configuração única (uns 10 minutos), porque todo app que usa o
+        Drive precisa do seu próprio "client ID".
       </p>
       <details className="rounded-xl bg-bg p-3 text-sm" open={!s.googleClientId}>
-        <summary className="cursor-pointer font-semibold">One-time setup steps</summary>
+        <summary className="cursor-pointer font-semibold">Passo a passo (só uma vez)</summary>
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-zinc-300">
           <li>
-            On a computer (easier), open <b>console.cloud.google.com</b> and sign in with the Google account whose Drive you want to use.
-            Create a project, e.g. "LiftLog".
+            Num computador (é mais fácil), abra <b>console.cloud.google.com</b> e entre com a conta Google cujo Drive você quer usar.
+            Crie um projeto, por exemplo "HealthLog".
           </li>
           <li>
-            Search for <b>Google Drive API</b> and click <b>Enable</b>.
+            Procure <b>Google Drive API</b> e clique em <b>Enable</b> (Ativar).
           </li>
           <li>
-            Open <b>Google Auth Platform</b> (or "OAuth consent screen"). Fill in an app name (LiftLog) and your email. Audience: <b>External</b>,
-            leave it in <b>Testing</b>, and add your own Gmail under <b>Test users</b>.
+            Abra <b>Google Auth Platform</b> (ou "OAuth consent screen"). Preencha um nome de app (HealthLog) e seu e-mail. Público: <b>External</b>,
+            deixe em <b>Testing</b> e adicione seu próprio Gmail em <b>Test users</b>.
           </li>
           <li>
-            Go to <b>Clients → Create client → Web application</b>. Add:
+            Vá em <b>Clients → Create client → Web application</b>. Adicione:
             <div className="mt-1 space-y-1">
-              <span className="block text-xs text-muted">Authorized JavaScript origin:</span>
+              <span className="block text-xs text-muted">Authorized JavaScript origin (origem autorizada):</span>
               <CopyValue value={origin} />
-              <span className="block text-xs text-muted">Authorized redirect URI:</span>
+              <span className="block text-xs text-muted">Authorized redirect URI (URI de redirecionamento):</span>
               <CopyValue value={redirect} />
             </div>
           </li>
-          <li>Create it, copy the <b>Client ID</b> (ends in .apps.googleusercontent.com) and paste it below.</li>
+          <li>Crie, copie o <b>Client ID</b> (termina em .apps.googleusercontent.com) e cole abaixo.</li>
         </ol>
       </details>
-      <Field label="Google client ID">
+      <Field label="Client ID do Google">
         <Input
           value={clientId}
           onChange={(e) => setClientId(e.target.value)}
@@ -617,7 +572,7 @@ function DriveSection() {
         />
       </Field>
       {clientId.trim() && !/\.apps\.googleusercontent\.com$/.test(clientId.trim()) && (
-        <p className="text-xs text-amber-400">That doesn't look like a Google client ID (it should end in .apps.googleusercontent.com).</p>
+        <p className="text-xs text-amber-400">Isso não parece um client ID do Google (deveria terminar em .apps.googleusercontent.com).</p>
       )}
       <div className="flex gap-2">
         <Button
@@ -629,7 +584,7 @@ function DriveSection() {
             startDriveAuth(clientId, 'connect');
           }}
         >
-          {connected ? 'Reconnect' : 'Connect Google Drive'}
+          {connected ? 'Reconectar' : 'Conectar Google Drive'}
         </Button>
         {connected && (
           <Button
@@ -638,17 +593,17 @@ function DriveSection() {
               force((n) => n + 1);
             }}
           >
-            Disconnect
+            Desconectar
           </Button>
         )}
       </div>
       <p className="text-xs text-muted">
-        {connected ? 'Signed in.' : s.googleClientId ? 'Not signed in right now. The next backup will ask Google first.' : ''}{' '}
-        Last Drive backup: {s.lastDriveBackupAt ? new Date(s.lastDriveBackupAt).toLocaleString() : 'never'}. Google sign-ins last about an hour;
-        after that a backup goes through Google again (a quick hop once you've allowed it). LiftLog keeps your 30 newest backups there.
+        {connected ? 'Conectado.' : s.googleClientId ? 'Não conectado agora. O próximo backup passa pelo Google antes.' : ''}{' '}
+        Último backup no Drive: {s.lastDriveBackupAt ? new Date(s.lastDriveBackupAt).toLocaleString('pt-BR') : 'nunca'}. O login no Google dura cerca de uma hora;
+        depois disso, o backup passa pelo Google de novo (um pulo rápido, já que você autorizou). O app guarda lá os 30 backups mais recentes.
       </p>
       {s.googleClientId && (
-        <Toggle label="Back up to Drive automatically after workouts (when signed in)" checked={s.driveAutoBackup} onChange={(v) => updateSettings({ driveAutoBackup: v })} />
+        <Toggle label="Backup automático no Drive após os treinos (quando conectado)" checked={s.driveAutoBackup} onChange={(v) => updateSettings({ driveAutoBackup: v })} />
       )}
     </Section>
   );

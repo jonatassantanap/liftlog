@@ -31,7 +31,7 @@ export function newWeek(days: ProgramDay[] = []): ProgramWeek {
   return { id: uid(), isDeload: false, days };
 }
 
-export function createProgram(name: string, weekCount = 4, dayNames = ['Day A', 'Day B', 'Day C']): Program {
+export function createProgram(name: string, weekCount = 4, dayNames = ['Dia A', 'Dia B', 'Dia C']): Program {
   const now = Date.now();
   const template = dayNames.map(newDay);
   const weeks = Array.from({ length: weekCount }, () => newWeek(template.map(cloneDayKeepKeys)));
@@ -78,13 +78,13 @@ export function duplicateDayAsNew(day: ProgramDay): ProgramDay {
     ...day,
     id: uid(),
     dayKey: uid(),
-    name: `${day.name} (copy)`,
+    name: `${day.name} (cópia)`,
     exercises: day.exercises.map((e) => ({ ...cloneSlotKeepKey(e), slotKey: uid() })),
   };
 }
 
 /** Fork an entire program for a new block. All identities are regenerated. */
-export function forkProgram(p: Program, name = `${p.name} (fork)`): Program {
+export function forkProgram(p: Program, name = `${p.name} (cópia)`): Program {
   const now = Date.now();
   const dayKeyMap = new Map<string, string>();
   const slotKeyMap = new Map<string, string>();
@@ -246,7 +246,7 @@ export const rirFromRpe = (rpe: number) => Math.max(0, 10 - rpe);
 
 export function summarizeSets(sets: SetPrescription[]): string {
   const working = sets.filter((s) => s.type !== 'warmup');
-  if (!working.length) return 'No working sets';
+  if (!working.length) return 'Sem séries válidas';
   const first = working[0];
   const same = working.every((s) => s.type === first.type && s.repMin === first.repMin && s.repMax === first.repMax && s.targetRpe === first.targetRpe);
   const reps = (s: SetPrescription) =>

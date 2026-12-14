@@ -93,15 +93,15 @@ describe('wrapped', () => {
     ];
     const ex = new Map<string, Exercise>([['sq', { id: 'sq', name: 'Squat', primaryMuscles: ['quads', 'glutes'], secondaryMuscles: [], equipment: 'barbell', mechanic: 'compound', isCustom: false, archived: false, createdAt: 0, updatedAt: 0 }]]);
     const w = computeWrapped(2026, ws, logs, ex);
-    expect(w).toMatchObject({ workouts: 3, sets: 3, reps: 15, prs: 1, favoriteTime: 'Evening' });
+    expect(w).toMatchObject({ workouts: 3, sets: 3, reps: 15, prs: 1, favoriteTime: 'noite' });
     expect(w.tonnage).toBe(1575);
     expect(w.months.slice(0, 3)).toEqual([2, 1, 0]);
     expect(w.gains[0]).toMatchObject({ id: 'sq', pct: 9.9 });
     expect(w.muscles.map((m) => m.muscle)).toEqual(['quads', 'glutes']);
   });
   it('compares tonnage', () => {
-    expect(tonnageComparison(312_000, 'kg')).toBe("That's about 2.1 blue whales.");
-    expect(tonnageComparison(45_000, 'kg')).toBe("That's about 7.5 African elephants.");
+    expect(tonnageComparison(312_000, 'kg')).toBe('Isso equivale a uns 2,1 baleias-azuis.');
+    expect(tonnageComparison(45_000, 'kg')).toBe('Isso equivale a uns 7,5 elefantes africanos.');
     expect(tonnageComparison(100, 'kg')).toBeUndefined();
   });
 });

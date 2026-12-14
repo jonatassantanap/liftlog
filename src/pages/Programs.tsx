@@ -11,12 +11,12 @@ import type { Program } from '../db/types';
 import { createProgram, forkProgram } from '../lib/program';
 
 const SPLITS: Record<string, string[]> = {
-  'Full body ×3': ['Full Body A', 'Full Body B', 'Full Body C'],
-  'Upper / Lower ×4': ['Upper A', 'Lower A', 'Upper B', 'Lower B'],
-  'Push / Pull / Legs ×3': ['Push', 'Pull', 'Legs'],
-  'PPL ×6': ['Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B'],
-  'Torso / Limbs ×4': ['Torso A', 'Limbs A', 'Torso B', 'Limbs B'],
-  'Custom (1 day)': ['Day 1'],
+  'Corpo todo ×3': ['Corpo todo A', 'Corpo todo B', 'Corpo todo C'],
+  'Superior / Inferior ×4': ['Superior A', 'Inferior A', 'Superior B', 'Inferior B'],
+  'Empurrar / Puxar / Pernas ×3': ['Empurrar', 'Puxar', 'Pernas'],
+  'PPL ×6': ['Empurrar A', 'Puxar A', 'Pernas A', 'Empurrar B', 'Puxar B', 'Pernas B'],
+  'Tronco / Membros ×4': ['Tronco A', 'Membros A', 'Tronco B', 'Membros B'],
+  'Personalizado (1 dia)': ['Dia 1'],
 };
 
 export async function setActiveProgram(id: string) {
@@ -51,14 +51,14 @@ export default function ProgramsPage() {
   return (
     <>
       <PageHeader
-        title="Programs"
+        title="Programas"
         right={
           <>
             <Button size="sm" onClick={() => navigate('/programs/import')}>
-              <FileUp size={16} /> Import
+              <FileUp size={16} /> Importar
             </Button>
             <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-              <Plus size={16} /> New
+              <Plus size={16} /> Novo
             </Button>
           </>
         }
@@ -67,15 +67,15 @@ export default function ProgramsPage() {
         {programs && visible.length === 0 && (
           <EmptyState
             icon={<CalendarRange size={48} />}
-            title="No programs yet"
-            body="Build a multi-week mesocycle with your own split, rep ranges and RPE targets."
+            title="Nenhum programa ainda"
+            body="Monte um mesociclo de várias semanas com sua divisão, faixas de reps e RPE alvo."
             action={
               <div className="flex flex-col gap-2">
                 <Button variant="primary" onClick={() => setCreating(true)}>
-                  <Plus size={18} /> Create program
+                  <Plus size={18} /> Criar programa
                 </Button>
                 <Button onClick={() => navigate('/programs/import')}>
-                  <Sparkles size={18} /> Import from an AI chat
+                  <Sparkles size={18} /> Importar de um chat de IA
                 </Button>
               </div>
             }
@@ -90,19 +90,19 @@ export default function ProgramsPage() {
                 <div className="flex items-center gap-2">
                   <h2 className="truncate text-base font-bold">{p.name}</h2>
                   {p.status === 'active' && (
-                    <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase text-accent-ink">Active</span>
+                    <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase text-accent-ink">Ativo</span>
                   )}
                   {p.status === 'archived' && (
-                    <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-bold uppercase text-muted">Archived</span>
+                    <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-bold uppercase text-muted">Arquivado</span>
                   )}
                 </div>
                 <p className="mt-0.5 text-sm text-muted">
-                  {p.weeks.length} weeks · {days} days/wk · {exCount} exercises
-                  {p.status === 'active' && ` · on week ${p.currentWeekIndex + 1}`}
+                  {p.weeks.length} semanas · {days} dias/sem · {exCount} exercícios
+                  {p.status === 'active' && ` · na semana ${p.currentWeekIndex + 1}`}
                 </p>
                 {p.description && <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{p.description}</p>}
               </Link>
-              <IconButton label="Program actions" onClick={() => setMenuFor(p)}>
+              <IconButton label="Ações do programa" onClick={() => setMenuFor(p)}>
                 <MoreVertical size={20} />
               </IconButton>
             </Card>
@@ -110,7 +110,7 @@ export default function ProgramsPage() {
         })}
         {archivedCount > 0 && (
           <button type="button" className="w-full py-2 text-sm text-muted" onClick={() => setShowArchived((v) => !v)}>
-            {showArchived ? 'Hide' : 'Show'} {archivedCount} archived
+            {showArchived ? 'Esconder' : 'Mostrar'} {archivedCount} arquivado(s)
           </button>
         )}
       </main>
@@ -128,11 +128,11 @@ export default function ProgramsPage() {
                   setMenuFor(null);
                 }}
               >
-                <CheckCircle2 size={18} /> Set as active program
+                <CheckCircle2 size={18} /> Tornar programa ativo
               </Button>
             )}
             <Button className="justify-start" onClick={() => fork(menuFor)}>
-              <Copy size={18} /> Duplicate / fork for next block
+              <Copy size={18} /> Duplicar para o próximo bloco
             </Button>
             <Button
               className="justify-start"
@@ -141,17 +141,17 @@ export default function ProgramsPage() {
                 setMenuFor(null);
               }}
             >
-              <Download size={18} /> Export as file (.md)
+              <Download size={18} /> Exportar como arquivo (.md)
             </Button>
             <Button
               className="justify-start"
               onClick={async () => {
                 const ok = await copyText(buildAIInstructions(library ?? [], settings.unit, { current: programToMarkdown(menuFor, exMap) }));
                 setMenuFor(null);
-                if (ok) alert('Copied! Paste it into an AI chat, describe the changes you want, then import its reply.');
+                if (ok) alert('Copiado! Cole num chat de IA, descreva as mudanças que quer e depois importe a resposta.');
               }}
             >
-              <Sparkles size={18} /> Copy for an AI to edit
+              <Sparkles size={18} /> Copiar para uma IA editar
             </Button>
             <Button
               className="justify-start"
@@ -160,18 +160,18 @@ export default function ProgramsPage() {
                 setMenuFor(null);
               }}
             >
-              <Archive size={18} /> {menuFor.status === 'archived' ? 'Unarchive' : 'Archive'}
+              <Archive size={18} /> {menuFor.status === 'archived' ? 'Desarquivar' : 'Arquivar'}
             </Button>
             <Button
               variant="danger"
               className="justify-start"
               onClick={async () => {
-                if (!confirm(`Delete "${menuFor.name}"? Logged workouts are kept.`)) return;
+                if (!confirm(`Excluir "${menuFor.name}"? Os treinos registrados continuam.`)) return;
                 await db.programs.delete(menuFor.id);
                 setMenuFor(null);
               }}
             >
-              <Trash2 size={18} /> Delete
+              <Trash2 size={18} /> Excluir
             </Button>
           </div>
         )}
@@ -183,10 +183,10 @@ export default function ProgramsPage() {
 function NewProgramModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
   const [name, setName] = useState('');
   const [weeks, setWeeks] = useState<number | undefined>(5);
-  const [split, setSplit] = useState('Upper / Lower ×4');
+  const [split, setSplit] = useState('Superior / Inferior ×4');
 
   const create = async () => {
-    const p = createProgram(name.trim() || 'New program', Math.max(1, Math.min(16, weeks ?? 4)), SPLITS[split]);
+    const p = createProgram(name.trim() || 'Novo programa', Math.max(1, Math.min(16, weeks ?? 4)), SPLITS[split]);
     await db.programs.add(p);
     onClose();
     setName('');
@@ -197,26 +197,26 @@ function NewProgramModal({ open, onClose, onCreated }: { open: boolean; onClose:
     <Modal
       open={open}
       onClose={onClose}
-      title="New program"
+      title="Novo programa"
       footer={
         <>
           <Button className="flex-1" onClick={onClose}>
-            Cancel
+            Cancelar
           </Button>
           <Button variant="primary" className="flex-1" onClick={create}>
-            Create
+            Criar
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Field label="Name">
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Hypertrophy Block 1" autoFocus />
+        <Field label="Nome">
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Bloco de hipertrofia 1" autoFocus />
         </Field>
-        <Field label="Weeks" hint="Including any deload week. You can add/remove weeks later.">
+        <Field label="Semanas" hint="Incluindo a semana de deload, se houver. Dá para adicionar/remover semanas depois.">
           <NumberInput value={weeks} onValue={setWeeks} min={1} max={16} className="h-11" />
         </Field>
-        <Field group label="Split template">
+        <Field group label="Modelo de divisão">
           <div className="grid grid-cols-2 gap-2">
             {Object.keys(SPLITS).map((s) => (
               <button

@@ -47,6 +47,7 @@ import {
   withStats,
 } from '../lib/workout';
 import { PR_LABEL } from '../lib/stats';
+import { parseNum } from '../lib/num';
 
 const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
@@ -84,6 +85,9 @@ function useWakeLock(active: boolean) {
   }, [active]);
 }
 
+/** 62.5 → "62,5" (Brazilian decimal comma) for the weight field. */
+const showNum = (n: number) => String(n).replace('.', ',');
+
 const fmtDuration = (ms: number) => {
   const m = Math.floor(ms / 60000);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`;
@@ -118,9 +122,9 @@ export default function WorkoutPage() {
   if (workout === null)
     return (
       <div className="p-8 text-center">
-        <p className="mb-4">Workout not found.</p>
+        <p className="mb-4">Treino não encontrado.</p>
         <Link to="/" className="text-accent">
-          Home
+          Início
         </Link>
       </div>
     );
@@ -146,7 +150,7 @@ export default function WorkoutPage() {
       return;
     }
     const sec = log.type === 'warmup' ? Math.min(60, base) : base;
-    timer.start(sec, next ? `${ex?.name ?? 'Next set'}` : 'Next exercise');
+    timer.start(sec, next ? `${ex?.name ?? 'Próxima série'}` : 'Próximo exercício');
   };
 
   const onComplete = async (we: WorkoutExercise, log: SetLog) => {
@@ -170,23 +174,23 @@ export default function WorkoutPage() {
     <>
       <header className="pt-safe sticky top-0 z-20 border-b border-line/60 bg-bg/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-2xl items-center gap-2 px-4">
-          <Link to="/" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Back">
+          <Link to="/" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Voltar">
             <ArrowLeft size={20} />
           </Link>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base font-bold leading-tight">{workout.name}</h1>
             <p className="text-xs text-muted tabular-nums">
-              {active ? fmtDuration(now - workout.startedAt) : `Completed · ${fmtDuration((workout.endedAt ?? now) - workout.startedAt)}`} ·{' '}
-              {done.filter((l) => l.type !== 'warmup').length} sets · {Math.round(volume).toLocaleString()} {settings.unit}
+              {active ? fmtDuration(now - workout.startedAt) : `Concluído · ${fmtDuration((workout.endedAt ?? now) - workout.startedAt)}`} ·{' '}
+              {done.filter((l) => l.type !== 'warmup').length} séries · {Math.round(volume).toLocaleString('pt-BR')} {settings.unit}
             </p>
           </div>
           {active ? (
             <Button variant="primary" size="sm" onClick={() => setFinishing(true)}>
-              Finish
+              Finalizar
             </Button>
           ) : (
             <Button size="sm" onClick={() => navigate('/')}>
-              Done
+              Pronto
             </Button>
           )}
         </div>
@@ -200,23 +204,23 @@ export default function WorkoutPage() {
         {justFinished && autoDrive && autoDrive !== 'failed' && (
           <div className="flex items-center gap-2 rounded-xl border border-line bg-surface p-3 text-sm">
             {autoDrive === 'busy' ? <Loader2 size={16} className="animate-spin text-accent" /> : <CheckCircle2 size={16} className="text-accent" />}
-            {autoDrive === 'busy' ? 'Backing up to Google Drive…' : 'Workout saved and backed up to Google Drive.'}
+            {autoDrive === 'busy' ? 'Fazendo backup no Google Drive…' : 'Treino salvo e com backup no Google Drive.'}
           </div>
         )}
         {justFinished && settings.backupAfterWorkout && (!autoDrive || autoDrive === 'failed') && (
           <div className="space-y-2 rounded-xl border border-line bg-surface p-3">
-            <p className="text-sm font-semibold">Workout saved on this phone.</p>
+            <p className="text-sm font-semibold">Treino salvo neste celular.</p>
             <p className="text-xs text-muted">
               {settings.googleClientId
-                ? 'Keep a copy in your Google Drive in case the phone is lost.'
-                : <>Keep a copy off the phone in case it's lost: tap below and choose <b>Save to Files → iCloud Drive</b> (or Google Drive, or email it to yourself).</>}
+                ? 'Guarde uma cópia no seu Google Drive, caso perca o celular.'
+                : <>Guarde uma cópia fora do celular, caso ele se perca: toque abaixo e escolha <b>Salvar em Arquivos → iCloud Drive</b> (ou Google Drive, ou mande por e-mail para você).</>}
             </p>
             <BackupButton className="w-full" />
           </div>
         )}
         {!active && !advancedMsg && !justFinished && (
           <div className="rounded-xl border border-line/60 bg-surface p-3 text-sm text-muted">
-            This workout is finished. You can still correct weights and reps.
+            Este treino está finalizado. Você ainda pode corrigir cargas e reps.
           </div>
         )}
 
@@ -241,24 +245,24 @@ export default function WorkoutPage() {
         ))}
 
         {workout.exercises.length === 0 && (
-          <p className="py-10 text-center text-muted">No exercises yet. Add one to get started.</p>
+          <p className="py-10 text-center text-muted">Nenhum exercício ainda. Adicione um para começar.</p>
         )}
 
         <Button className="w-full" onClick={() => setAdding(true)}>
-          <Plus size={18} /> Add exercise
+          <Plus size={18} /> Adicionar exercício
         </Button>
         {active && (
           <Button
             variant="ghost"
             className="w-full text-danger"
             onClick={async () => {
-              if (!confirm('Discard this workout? Nothing from it will be saved.')) return;
+              if (!confirm('Descartar este treino? Nada dele será salvo.')) return;
               timer.stop();
               await discardWorkout(workout.id);
               navigate('/');
             }}
           >
-            <Trash2 size={18} /> Discard workout
+            <Trash2 size={18} /> Descartar treino
           </Button>
         )}
       </main>
@@ -268,11 +272,11 @@ export default function WorkoutPage() {
       <Modal
         open={finishing}
         onClose={() => setFinishing(false)}
-        title="Finish workout?"
+        title="Finalizar treino?"
         footer={
           <>
             <Button className="flex-1" onClick={() => setFinishing(false)}>
-              Keep going
+              Continuar treinando
             </Button>
             <Button
               variant="primary"
@@ -289,23 +293,23 @@ export default function WorkoutPage() {
                     .then(() => setAutoDrive('done'))
                     .catch(() => setAutoDrive('failed'));
                 }
-                if (advancedToWeek != null) setAdvancedMsg(`Week complete! Your program moves on to week ${advancedToWeek + 1}.`);
+                if (advancedToWeek != null) setAdvancedMsg(`Semana concluída! Seu programa avança para a semana ${advancedToWeek + 1}.`);
                 window.scrollTo({ top: 0 });
               }}
             >
-              <Check size={18} /> Finish
+              <Check size={18} /> Finalizar
             </Button>
           </>
         }
       >
         <div className="space-y-2 text-sm">
           <p>
-            {fmtDuration(now - workout.startedAt)} · {done.filter((l) => l.type !== 'warmup').length} working sets ·{' '}
-            {Math.round(volume).toLocaleString()} {settings.unit} lifted
+            {fmtDuration(now - workout.startedAt)} · {done.filter((l) => l.type !== 'warmup').length} séries válidas ·{' '}
+            {Math.round(volume).toLocaleString('pt-BR')} {settings.unit} levantados
           </p>
           {logs.length - done.length > 0 && (
             <p className="text-amber-400">
-              {logs.length - done.length} unchecked set{logs.length - done.length === 1 ? '' : 's'} will be removed.
+              {logs.length - done.length === 1 ? '1 série não marcada será removida.' : `${logs.length - done.length} séries não marcadas serão removidas.`}
             </p>
           )}
         </div>
@@ -327,15 +331,15 @@ export function RestTimerBar({ floating }: { floating?: boolean }) {
         <div className="absolute inset-y-0 left-0 bg-accent/15 transition-[width] duration-300" style={{ width: `${pct}%` }} />
         <div className="relative flex items-center gap-2 px-3 py-1.5">
           <Timer size={18} className="text-accent" />
-          <span className="text-2xl font-black tabular-nums">{over ? 'GO!' : fmtClock(t.remaining)}</span>
+          <span className="text-2xl font-black tabular-nums">{over ? 'VAI!' : fmtClock(t.remaining)}</span>
           <span className="min-w-0 flex-1 truncate text-xs text-muted">{t.state.label}</span>
-          <IconButton label="Subtract 15 seconds" onClick={() => t.adjust(-15)}>
+          <IconButton label="Tirar 15 segundos" onClick={() => t.adjust(-15)}>
             <Minus size={18} />
           </IconButton>
-          <IconButton label="Add 15 seconds" onClick={() => t.adjust(15)}>
+          <IconButton label="Somar 15 segundos" onClick={() => t.adjust(15)}>
             <Plus size={18} />
           </IconButton>
-          <IconButton label="Skip rest" onClick={t.stop}>
+          <IconButton label="Pular descanso" onClick={t.stop}>
             <X size={18} />
           </IconButton>
         </div>
@@ -379,7 +383,7 @@ function ExerciseCard({
     let workNo = 0;
     return logs.map((log) => {
       const prev = log.type === 'warmup' ? prevWarm[wNo++] : log.type === 'drop' ? undefined : prevWork[workNo++];
-      const label = log.type === 'warmup' ? 'W' : log.type === 'drop' ? 'D' : `${workNo}${log.type === 'amrap' ? '+' : ''}`;
+      const label = log.type === 'warmup' ? 'Aq' : log.type === 'drop' ? 'D' : `${workNo}${log.type === 'amrap' ? '+' : ''}`;
       return { log, prev, label };
     });
   }, [logs, prevWarm, prevWork]);
@@ -406,16 +410,16 @@ function ExerciseCard({
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-lg font-bold leading-tight">
             {we.supersetGroup && <span className="mr-1.5 text-sky-400">{we.supersetGroup}</span>}
-            {ex?.name ?? 'Unknown exercise'}
+            {ex?.name ?? 'Exercício desconhecido'}
           </h2>
-          {swappedFrom && <p className="text-xs text-muted">Swapped from {swappedFrom}</p>}
+          {swappedFrom && <p className="text-xs text-muted">Trocado de {swappedFrom}</p>}
         </div>
         {plateLoaded && (
-          <IconButton label="Plate calculator" onClick={() => setPlates(true)}>
+          <IconButton label="Calculadora de anilhas" onClick={() => setPlates(true)}>
             <Weight size={20} />
           </IconButton>
         )}
-        <IconButton label="Exercise options" onClick={() => setMenu(true)}>
+        <IconButton label="Opções do exercício" onClick={() => setMenu(true)}>
           <MoreHorizontal size={20} />
         </IconButton>
       </div>
@@ -428,15 +432,15 @@ function ExerciseCard({
           <span className="flex-1">{we.suggestion}</span>
           {hasSuggestion && (
             <button type="button" onClick={applySuggestion} className="shrink-0 rounded-md bg-accent px-2 py-1 font-bold text-accent-ink">
-              Use
+              Usar
             </button>
           )}
         </div>
       )}
 
       <div className="mt-2 grid grid-cols-[1.5rem_minmax(0,1fr)_3.75rem_2.75rem_3rem_2.5rem] items-center gap-1 px-3 text-center text-[10px] font-semibold uppercase tracking-wide text-muted">
-        <span>Set</span>
-        <span className="text-left">Previous</span>
+        <span aria-label="Série">#</span>
+        <span className="text-left">Anterior</span>
         <span>{settings.unit}</span>
         <span>Reps</span>
         <span>{settings.intensityDisplay === 'rir' ? 'RIR' : 'RPE'}</span>
@@ -462,10 +466,10 @@ function ExerciseCard({
 
       <div className="flex gap-2 border-t border-line/50 p-2">
         <Button size="sm" variant="ghost" className="flex-1" onClick={() => addSet(workout.id, we.id, 'working')}>
-          <Plus size={16} /> Set
+          <Plus size={16} /> Série
         </Button>
         <Button size="sm" variant="ghost" className="flex-1" onClick={() => addSet(workout.id, we.id, 'warmup')}>
-          <Plus size={16} /> Warm-up
+          <Plus size={16} /> Aquecimento
         </Button>
         <Button size="sm" variant="ghost" className="flex-1" onClick={() => setRestEdit(true)}>
           <Timer size={16} /> {we.restSec ?? ex?.defaultRestSec ?? settings.defaultRestSec}s
@@ -473,38 +477,38 @@ function ExerciseCard({
       </div>
 
       {/* Options */}
-      <Modal open={menu} onClose={() => setMenu(false)} title={ex?.name ?? 'Exercise'}>
+      <Modal open={menu} onClose={() => setMenu(false)} title={ex?.name ?? 'Exercício'}>
         <div className="grid gap-2">
           <Button className="justify-start" onClick={() => (setMenu(false), setSwapPick(true))}>
-            <Repeat size={18} /> Swap exercise
+            <Repeat size={18} /> Trocar exercício
           </Button>
           {ex && (
             <Link to={`/progress/exercise/${ex.id}`}>
               <Button className="w-full justify-start">
-                <LineChart size={18} /> History & charts
+                <LineChart size={18} /> Histórico e gráficos
               </Button>
             </Link>
           )}
           {plateLoaded && (
             <Button className="justify-start" onClick={() => (setMenu(false), setPlates(true))}>
-              <Weight size={18} /> Plate calculator
+              <Weight size={18} /> Calculadora de anilhas
             </Button>
           )}
           <Button className="justify-start" onClick={() => (moveExerciseInWorkout(workout.id, we.id, -1), setMenu(false))}>
-            <ArrowUp size={18} /> Move up
+            <ArrowUp size={18} /> Mover para cima
           </Button>
           <Button className="justify-start" onClick={() => (moveExerciseInWorkout(workout.id, we.id, 1), setMenu(false))}>
-            <ArrowDown size={18} /> Move down
+            <ArrowDown size={18} /> Mover para baixo
           </Button>
           <Button
             variant="danger"
             className="justify-start"
             onClick={() => {
-              if (confirm(`Remove ${ex?.name ?? 'this exercise'} from this workout?`)) removeExerciseFromWorkout(workout.id, we.id);
+              if (confirm(`Remover ${ex?.name ?? 'este exercício'} deste treino?`)) removeExerciseFromWorkout(workout.id, we.id);
               setMenu(false);
             }}
           >
-            <Trash2 size={18} /> Remove from workout
+            <Trash2 size={18} /> Remover do treino
           </Button>
         </div>
       </Modal>
@@ -522,17 +526,17 @@ function ExerciseCard({
 
       <PlateCalculatorModal open={plates} onClose={() => setPlates(false)} initialWeight={plateWeight} />
 
-      <ExercisePickerModal open={swapPick} onClose={() => setSwapPick(false)} title="Swap for…" onPick={(e) => setSwapTo(e)} />
+      <ExercisePickerModal open={swapPick} onClose={() => setSwapPick(false)} title="Trocar por…" onPick={(e) => setSwapTo(e)} />
 
-      <Modal open={!!swapTo} onClose={() => setSwapTo(null)} title={`Swap to ${swapTo?.name ?? ''}`}>
+      <Modal open={!!swapTo} onClose={() => setSwapTo(null)} title={`Trocar por ${swapTo?.name ?? ''}`}>
         <div className="grid gap-2">
-          <p className="text-sm text-muted">Sets, reps and RPE targets stay the same.</p>
+          <p className="text-sm text-muted">Séries, reps e alvos de RPE continuam iguais.</p>
           <Button className="justify-start" onClick={() => doSwap(false)}>
-            Just this workout
+            Só neste treino
           </Button>
           {workout.programId && we.slotKey && (
             <Button variant="primary" className="justify-start" onClick={() => doSwap(true)}>
-              This workout + all remaining weeks
+              Este treino + todas as semanas restantes
             </Button>
           )}
         </div>
@@ -559,10 +563,10 @@ function RestEditModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Rest time"
+      title="Tempo de descanso"
       footer={
         <Button variant="primary" className="flex-1" onClick={() => onSave(sec ?? 0, remember)}>
-          Save
+          Salvar
         </Button>
       }
     >
@@ -574,12 +578,12 @@ function RestEditModal({
             </Button>
           ))}
         </div>
-        <Field label="Seconds">
+        <Field label="Segundos">
           <NumberInput value={sec} onValue={setSec} step={15} min={0} className="h-11" />
         </Field>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-5 w-5 accent-lime-400" />
-          Use this rest for this exercise from now on
+          Usar este descanso neste exercício daqui em diante
         </label>
       </div>
     </Modal>
@@ -606,12 +610,12 @@ function SetRow({
   onAddDrop: () => void;
 }) {
   // Local drafts so typing isn't fighting the async DB round-trip.
-  const [w, setW] = useState(log.weight ? String(log.weight) : '');
+  const [w, setW] = useState(log.weight ? showNum(log.weight) : '');
   const [r, setR] = useState(log.reps ? String(log.reps) : '');
   const [focus, setFocus] = useState<'w' | 'r' | null>(null);
   const [menu, setMenu] = useState(false);
   useEffect(() => {
-    if (focus !== 'w') setW(log.weight ? String(log.weight) : '');
+    if (focus !== 'w') setW(log.weight ? showNum(log.weight) : '');
   }, [log.weight, focus]);
   useEffect(() => {
     if (focus !== 'r') setR(log.reps ? String(log.reps) : '');
@@ -650,7 +654,7 @@ function SetRow({
           log.type === 'drop' && 'text-fuchsia-400',
           log.type === 'amrap' && 'text-sky-400',
         )}
-        aria-label={`Set ${label} options`}
+        aria-label={`Opções da série ${label}`}
       >
         {label}
       </button>
@@ -660,14 +664,14 @@ function SetRow({
         className="min-w-0 text-left leading-tight"
         disabled={!prev || log.completed}
         onClick={() => prev && save({ weight: prev.weight, reps: prev.reps, rpe: prev.rpe })}
-        title={prev ? 'Tap to copy' : undefined}
+        title={prev ? 'Toque para copiar' : undefined}
       >
         <span className="block truncate text-[12px] text-zinc-300 tabular-nums">
-          {prev ? `${prev.weight}×${prev.reps}${prev.rpe != null ? ` @${rir ? 10 - prev.rpe : prev.rpe}` : ''}` : '—'}
+          {prev ? `${showNum(prev.weight)}×${prev.reps}${prev.rpe != null ? ` @${rir ? 10 - prev.rpe : prev.rpe}` : ''}` : '—'}
         </span>
         {log.prFlags?.length ? (
           <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-1.5 text-[10px] font-black uppercase text-amber-950" title={log.prFlags.map((f) => PR_LABEL[f]).join(', ')}>
-            <Trophy size={10} strokeWidth={3} /> {log.prFlags.includes('e1rm') ? 'e1RM PR' : log.prFlags.includes('weight') ? 'Heaviest' : 'Rep PR'}
+            <Trophy size={10} strokeWidth={3} /> {log.prFlags.includes('e1rm') ? 'Recorde e1RM' : log.prFlags.includes('weight') ? 'Maior carga' : 'Recorde reps'}
           </span>
         ) : (
           target && <span className="block truncate text-[10px] text-zinc-500">{target}</span>
@@ -675,21 +679,21 @@ function SetRow({
       </button>
 
       <input
-        type="number"
+        type="text"
         inputMode="decimal"
         value={w}
-        placeholder={log.suggestedWeight != null ? String(log.suggestedWeight) : ''}
+        placeholder={log.suggestedWeight != null ? showNum(log.suggestedWeight) : ''}
         onFocus={(e) => (setFocus('w'), e.target.select())}
         onChange={(e) => {
           setW(e.target.value);
-          void save({ weight: Number(e.target.value) || 0 });
+          void save({ weight: parseNum(e.target.value) || 0 });
         }}
         onBlur={() => (setFocus(null), onWeightCommitted())}
         className={cx(
           'h-11 w-full rounded-lg border bg-bg text-center text-base font-bold outline-none placeholder:font-normal placeholder:text-zinc-500 focus:border-accent',
           log.completed ? 'border-transparent' : 'border-line',
         )}
-        aria-label="Weight"
+        aria-label="Carga"
       />
       <input
         type="number"
@@ -711,13 +715,13 @@ function SetRow({
       <select
         value={log.rpe ?? ''}
         onChange={(e) => save({ rpe: e.target.value === '' ? undefined : Number(e.target.value) })}
-        title={log.rpe != null ? rirLabel(log.rpe) : 'Effort: RPE 10 = nothing left, 8 = 2 reps left'}
+        title={log.rpe != null ? rirLabel(log.rpe) : 'Esforço: RPE 10 = nada sobrando, 8 = sobram 2 reps'}
         className={cx(
           'h-11 w-full appearance-none rounded-lg border bg-bg text-center text-sm font-semibold outline-none focus:border-accent',
           log.completed ? 'border-transparent' : 'border-line',
           log.rpe == null && 'text-zinc-500',
         )}
-        aria-label={rir ? 'Reps in reserve' : 'RPE'}
+        aria-label={rir ? 'Reps de reserva' : 'RPE'}
       >
         <option value="">{log.targetRpe != null ? (rir ? 10 - log.targetRpe : log.targetRpe) : '—'}</option>
         {RPE_OPTIONS.map((v) => (
@@ -734,12 +738,12 @@ function SetRow({
           'flex h-11 w-full items-center justify-center rounded-lg transition active:scale-90',
           log.completed ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-zinc-400',
         )}
-        aria-label={log.completed ? 'Mark set not done' : 'Complete set'}
+        aria-label={log.completed ? 'Desmarcar série' : 'Concluir série'}
       >
         <Check size={22} strokeWidth={3} />
       </button>
 
-      <Modal open={menu} onClose={() => setMenu(false)} title={`Set ${label}`}>
+      <Modal open={menu} onClose={() => setMenu(false)} title={`Série ${label}`}>
         <div className="grid gap-2">
           {log.rpe != null && (
             <p className="rounded-lg bg-bg p-2 text-sm text-muted">
@@ -748,18 +752,18 @@ function SetRow({
           )}
           {log.type !== 'drop' && log.type !== 'warmup' && (
             <Button className="justify-start" onClick={() => (onAddDrop(), setMenu(false))}>
-              <Plus size={18} /> Add drop set after this
+              <Plus size={18} /> Adicionar drop set depois desta
             </Button>
           )}
           {(['working', 'warmup', 'amrap'] as const)
             .filter((t) => t !== log.type && log.type !== 'drop')
             .map((t) => (
               <Button key={t} className="justify-start" onClick={() => (save({ type: t }), setMenu(false))}>
-                Mark as {t === 'amrap' ? 'AMRAP (as many reps as possible)' : t === 'warmup' ? 'warm-up' : 'working set'}
+                Marcar como {t === 'amrap' ? 'AMRAP (máximo de reps possível)' : t === 'warmup' ? 'aquecimento' : 'série válida'}
               </Button>
             ))}
           <Button variant="danger" className="justify-start" onClick={() => (deleteSet(log), setMenu(false))}>
-            <Trash2 size={18} /> Delete set
+            <Trash2 size={18} /> Excluir série
           </Button>
         </div>
       </Modal>

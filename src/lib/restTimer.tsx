@@ -155,7 +155,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     fired.current = true;
     if (prefs.current.restTimerSound) playChime();
     if (prefs.current.restTimerVibrate) navigator.vibrate?.([300, 120, 300]);
-    if (document.visibilityState === 'hidden') void notify('Rest is over', state.label ? `Next: ${state.label}` : 'Time for your next set');
+    if (document.visibilityState === 'hidden') void notify('Descanso acabou', state.label ? `Próximo: ${state.label}` : 'Hora da próxima série');
     const t = setTimeout(() => set(null), 2500);
     return () => clearTimeout(t);
   }, [now, state, set]);

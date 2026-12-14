@@ -127,9 +127,9 @@ export default function ProgramBuilderPage() {
   if (program === null)
     return (
       <div className="p-8 text-center">
-        <p className="mb-4">Program not found.</p>
+        <p className="mb-4">Programa não encontrado.</p>
         <Link to="/programs" className="text-accent">
-          Back to programs
+          Voltar para programas
         </Link>
       </div>
     );
@@ -209,15 +209,15 @@ export default function ProgramBuilderPage() {
     <>
       <PageHeader
         left={
-          <Link to="/programs" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Back">
+          <Link to="/programs" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Voltar">
             <ArrowLeft size={20} />
           </Link>
         }
         title={program.name}
         right={
           <>
-            <span className={cx('text-xs', saved ? 'text-zinc-500' : 'text-amber-400')}>{saved ? 'Saved' : 'Saving…'}</span>
-            <IconButton label="Program settings" onClick={() => setShowMeta(true)}>
+            <span className={cx('text-xs', saved ? 'text-zinc-500' : 'text-amber-400')}>{saved ? 'Salvo' : 'Salvando…'}</span>
+            <IconButton label="Configurações do programa" onClick={() => setShowMeta(true)}>
               <Settings2 size={20} />
             </IconButton>
           </>
@@ -229,20 +229,20 @@ export default function ProgramBuilderPage() {
         <div className="mx-auto flex max-w-2xl items-center gap-1.5 overflow-x-auto px-4 py-2 [scrollbar-width:none]">
           {program.weeks.map((w, i) => (
             <Chip key={w.id} active={i === wi} onClick={() => setWeekIdx(i)}>
-              {w.name || `W${i + 1}`}
+              {w.name || `S${i + 1}`}
               {w.isDeload && <span className="ml-1 text-[10px] font-bold opacity-70">DL</span>}
             </Chip>
           ))}
-          <IconButton label="Add week" onClick={() => update(addWeek)} className="h-8 w-8">
+          <IconButton label="Adicionar semana" onClick={() => update(addWeek)} className="h-8 w-8">
             <Plus size={18} />
           </IconButton>
           <div className="flex-1" />
-          <IconButton label="Week tools" onClick={() => setWeekMenu(true)} className="h-8 w-8">
+          <IconButton label="Ferramentas da semana" onClick={() => setWeekMenu(true)} className="h-8 w-8">
             <MoreHorizontal size={18} />
           </IconButton>
         </div>
         <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 pb-2 text-xs">
-          <span className="text-muted">Edits apply to:</span>
+          <span className="text-muted">Edições valem para:</span>
           <div className="flex rounded-lg bg-surface-2 p-0.5">
             {(['week', 'forward'] as const).map((s) => (
               <button
@@ -251,12 +251,12 @@ export default function ProgramBuilderPage() {
                 onClick={() => setScope(s)}
                 className={cx('rounded-md px-2.5 py-1 font-semibold', scope === s ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-400')}
               >
-                {s === 'week' ? `Week ${wi + 1} only` : `W${wi + 1} → W${program.weeks.length}`}
+                {s === 'week' ? `Só a semana ${wi + 1}` : `S${wi + 1} → S${program.weeks.length}`}
               </button>
             ))}
           </div>
           {scope === 'forward' && program.weeks.some((w, i) => i > wi && w.isDeload) && (
-            <span className="text-zinc-500">(deloads skipped)</span>
+            <span className="text-zinc-500">(deloads ficam de fora)</span>
           )}
         </div>
       </div>
@@ -264,7 +264,7 @@ export default function ProgramBuilderPage() {
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
         {week.isDeload && (
           <div className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-300">
-            Deload week — edits here stay in this week.
+            Semana de deload: as edições aqui ficam só nesta semana.
           </div>
         )}
 
@@ -275,12 +275,12 @@ export default function ProgramBuilderPage() {
             isFirst={di === 0}
             isLast={di === week.days.length - 1}
             settings={settings}
-            exName={(id) => exMap.get(id)?.name ?? 'Unknown exercise'}
+            exName={(id) => exMap.get(id)?.name ?? 'Exercício desconhecido'}
             onRename={(name) => renameDayAll(day.dayKey, name)}
             onMove={(dir) => moveDayAll(day.dayKey, dir)}
             onDuplicate={() => duplicateDayAll(day.dayKey)}
             onDelete={() => {
-              if (confirm(`Delete "${day.name}" from every week?`)) update((p) => removeDayFromAllWeeks(p, day.dayKey));
+              if (confirm(`Excluir "${day.name}" de todas as semanas?`)) update((p) => removeDayFromAllWeeks(p, day.dayKey));
             }}
             onAddExercise={() => setPicker({ dayKey: day.dayKey })}
             onSwapExercise={(slotKey) => setPicker({ dayKey: day.dayKey, slotKey })}
@@ -289,14 +289,14 @@ export default function ProgramBuilderPage() {
           />
         ))}
 
-        <Button className="w-full" onClick={() => update((p) => addDayToAllWeeks(p, `Day ${week.days.length + 1}`))}>
-          <Plus size={18} /> Add training day
+        <Button className="w-full" onClick={() => update((p) => addDayToAllWeeks(p, `Dia ${week.days.length + 1}`))}>
+          <Plus size={18} /> Adicionar dia de treino
         </Button>
       </main>
 
       <ExercisePickerModal
         open={!!picker}
-        title={picker?.slotKey ? 'Swap exercise' : 'Add exercise'}
+        title={picker?.slotKey ? 'Trocar exercício' : 'Adicionar exercício'}
         onClose={() => setPicker(null)}
         onPick={(ex) => onPick(ex.id)}
       />
@@ -350,19 +350,19 @@ function DayCard(props: {
   return (
     <section className="rounded-2xl border border-line/60 bg-surface">
       <div className="flex items-center gap-1 px-3 py-2">
-        <IconButton label={collapsed ? 'Expand' : 'Collapse'} onClick={() => setCollapsed((v) => !v)}>
+        <IconButton label={collapsed ? 'Expandir' : 'Recolher'} onClick={() => setCollapsed((v) => !v)}>
           <ChevronDown size={20} className={cx('transition', collapsed && '-rotate-90')} />
         </IconButton>
         <input
           value={day.name}
           onChange={(e) => props.onRename(e.target.value)}
           className="min-w-0 flex-1 rounded-lg bg-transparent px-1 py-1 text-base font-bold outline-none focus:bg-bg"
-          aria-label="Day name"
+          aria-label="Nome do dia"
         />
         <span className="shrink-0 text-xs text-muted">
-          {day.exercises.length} ex · {totalSets} sets
+          {day.exercises.length} ex · {totalSets} séries
         </span>
-        <IconButton label="Day actions" onClick={() => setMenu(true)}>
+        <IconButton label="Ações do dia" onClick={() => setMenu(true)}>
           <MoreHorizontal size={20} />
         </IconButton>
       </div>
@@ -393,25 +393,25 @@ function DayCard(props: {
             );
           })}
           <Button variant="ghost" className="w-full border border-dashed border-line" onClick={props.onAddExercise}>
-            <Plus size={18} /> Add exercise
+            <Plus size={18} /> Adicionar exercício
           </Button>
         </div>
       )}
 
       <Modal open={menu} onClose={() => setMenu(false)} title={day.name}>
         <div className="grid gap-2">
-          <p className="text-xs text-muted">Day actions apply to every week.</p>
+          <p className="text-xs text-muted">As ações do dia valem para todas as semanas.</p>
           <Button className="justify-start" disabled={props.isFirst} onClick={() => (props.onMove(-1), setMenu(false))}>
-            <ArrowUp size={18} /> Move up
+            <ArrowUp size={18} /> Mover para cima
           </Button>
           <Button className="justify-start" disabled={props.isLast} onClick={() => (props.onMove(1), setMenu(false))}>
-            <ArrowDown size={18} /> Move down
+            <ArrowDown size={18} /> Mover para baixo
           </Button>
           <Button className="justify-start" onClick={() => (props.onDuplicate(), setMenu(false))}>
-            <CopyPlus size={18} /> Duplicate day
+            <CopyPlus size={18} /> Duplicar dia
           </Button>
           <Button variant="danger" className="justify-start" onClick={() => (setMenu(false), props.onDelete())}>
-            <Trash2 size={18} /> Delete day
+            <Trash2 size={18} /> Excluir dia
           </Button>
         </div>
       </Modal>
@@ -472,10 +472,10 @@ function SlotCard(props: {
           </div>
           <div className="text-xs text-muted">
             {summarizeSets(slot.sets)}
-            {slot.restSec != null && ` · ${slot.restSec}s rest`}
+            {slot.restSec != null && ` · ${slot.restSec}s descanso`}
           </div>
         </button>
-        <IconButton label={open ? 'Collapse' : 'Edit sets'} onClick={() => setOpen((v) => !v)}>
+        <IconButton label={open ? 'Recolher' : 'Editar séries'} onClick={() => setOpen((v) => !v)}>
           <ChevronDown size={18} className={cx('transition', open && 'rotate-180')} />
         </IconButton>
       </div>
@@ -484,7 +484,7 @@ function SlotCard(props: {
         <div className="space-y-3 border-t border-line/50 px-3 pb-3 pt-2">
           {/* Sets table */}
           <div className="grid grid-cols-[2.25rem_1fr_1fr_1.2fr_1fr_2rem] items-center gap-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
-            <span>Set</span>
+            <span>Série</span>
             <span>Min</span>
             <span>Max</span>
             <span>{rir ? 'RIR' : 'RPE'}</span>
@@ -500,7 +500,7 @@ function SlotCard(props: {
                   <button
                     type="button"
                     onClick={() => cycleType(i)}
-                    title={`${SET_TYPE_LABEL[s.type]} — tap to change`}
+                    title={`${SET_TYPE_LABEL[s.type]} (toque para mudar)`}
                     className={cx(
                       'h-10 rounded-lg text-sm font-bold',
                       s.type === 'warmup' && 'bg-amber-500/15 text-amber-400',
@@ -509,15 +509,15 @@ function SlotCard(props: {
                       s.type === 'amrap' && 'bg-sky-500/15 text-sky-400',
                     )}
                   >
-                    {s.type === 'warmup' ? 'W' : `${workingNo}${SET_TYPE_SHORT[s.type]}`}
+                    {s.type === 'warmup' ? 'Aq' : `${workingNo}${SET_TYPE_SHORT[s.type]}`}
                   </button>
-                  <NumberInput value={s.repMin} min={1} onValue={(v) => setSet(i, { repMin: v ?? 1, repMax: Math.max(v ?? 1, s.repMax) })} aria-label="Min reps" />
-                  <NumberInput value={s.repMax} min={1} onValue={(v) => setSet(i, { repMax: v ?? s.repMin })} aria-label="Max reps" />
+                  <NumberInput value={s.repMin} min={1} onValue={(v) => setSet(i, { repMin: v ?? 1, repMax: Math.max(v ?? 1, s.repMax) })} aria-label="Reps mínimas" />
+                  <NumberInput value={s.repMax} min={1} onValue={(v) => setSet(i, { repMax: v ?? s.repMin })} aria-label="Reps máximas" />
                   <select
                     value={s.targetRpe ?? ''}
                     onChange={(e) => setSet(i, { targetRpe: e.target.value === '' ? undefined : Number(e.target.value) })}
                     className="h-10 w-full rounded-lg border border-line bg-bg px-1 text-center text-[15px] outline-none focus:border-accent"
-                    aria-label={rir ? 'Target RIR' : 'Target RPE'}
+                    aria-label={rir ? 'RIR alvo' : 'RPE alvo'}
                   >
                     <option value="">—</option>
                     {RPE_OPTIONS.map((r) => (
@@ -526,9 +526,9 @@ function SlotCard(props: {
                       </option>
                     ))}
                   </select>
-                  <NumberInput value={s.percent1RM} min={0} max={110} placeholder="—" onValue={(v) => setSet(i, { percent1RM: v })} aria-label="Percent of 1RM" />
+                  <NumberInput value={s.percent1RM} min={0} max={110} placeholder="—" onValue={(v) => setSet(i, { percent1RM: v })} aria-label="Percentual do 1RM" />
                   <IconButton
-                    label="Remove set"
+                    label="Remover série"
                     className="h-8 w-8"
                     disabled={slot.sets.length <= 1}
                     onClick={() => onChange((x) => ({ ...x, sets: x.sets.filter((_, k) => k !== i) }))}
@@ -541,28 +541,28 @@ function SlotCard(props: {
           })()}
           <div className="flex gap-2">
             <Button size="sm" className="flex-1" onClick={addSet}>
-              <Plus size={16} /> Set
+              <Plus size={16} /> Série
             </Button>
             <Button size="sm" onClick={() => setOptions((v) => !v)} className={cx(options && 'bg-zinc-600')}>
-              <Settings2 size={16} /> Options
+              <Settings2 size={16} /> Opções
             </Button>
           </div>
-          <p className="text-[11px] text-zinc-500">Tap the set number to cycle Working → Warm-up → Drop → AMRAP.</p>
+          <p className="text-[11px] text-zinc-500">Toque no número da série para alternar Válida → Aquecimento → Drop → AMRAP.</p>
 
           {options && <SlotOptions slot={slot} settings={settings} onChange={onChange} />}
 
           <div className="flex items-center gap-1 border-t border-line/50 pt-2">
             <Button size="sm" variant="ghost" onClick={props.onSwap}>
-              <Repeat size={16} /> Swap
+              <Repeat size={16} /> Trocar
             </Button>
             <div className="flex-1" />
-            <IconButton label="Move up" disabled={props.index === 0} onClick={() => props.onMove(-1)}>
+            <IconButton label="Mover para cima" disabled={props.index === 0} onClick={() => props.onMove(-1)}>
               <ArrowUp size={18} />
             </IconButton>
-            <IconButton label="Move down" disabled={props.index === props.count - 1} onClick={() => props.onMove(1)}>
+            <IconButton label="Mover para baixo" disabled={props.index === props.count - 1} onClick={() => props.onMove(1)}>
               <ArrowDown size={18} />
             </IconButton>
-            <IconButton label="Remove exercise" onClick={props.onDelete} className="text-danger">
+            <IconButton label="Remover exercício" onClick={props.onDelete} className="text-danger">
               <Trash2 size={18} />
             </IconButton>
           </div>
@@ -585,23 +585,23 @@ function SlotOptions({
   return (
     <div className="space-y-3 rounded-xl bg-surface p-3">
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Superset">
+        <Field label="Bi-set / superset">
           <Select value={slot.supersetGroup ?? ''} onChange={(e) => set({ supersetGroup: e.target.value || undefined })}>
-            <option value="">None</option>
+            <option value="">Nenhum</option>
             {SUPERSET_LABELS.map((l) => (
               <option key={l} value={l}>
-                Group {l}
+                Grupo {l}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Rest (sec)">
+        <Field label="Descanso (seg)">
           <NumberInput value={slot.restSec} min={0} step={15} placeholder={`${settings.defaultRestSec}`} onValue={(v) => set({ restSec: v })} className="h-11" />
         </Field>
       </div>
-      <Field label="Warm-up template">
+      <Field label="Modelo de aquecimento">
         <Select value={slot.warmupTemplateId ?? ''} onChange={(e) => set({ warmupTemplateId: e.target.value || undefined })}>
-          <option value="">None</option>
+          <option value="">Nenhum</option>
           {settings.warmupTemplates.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name} ({t.steps.map((s) => `${s.percent}%`).join(' / ')})
@@ -610,17 +610,17 @@ function SlotOptions({
         </Select>
       </Field>
       <ProgressionField
-        label="Progression"
+        label="Progressão"
         value={slot.progression}
         allowInherit
         unit={settings.unit}
         onChange={(progression) => set({ progression })}
       />
-      <Field label="Notes">
-        <Input value={slot.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} placeholder="Tempo, cues, setup…" />
+      <Field label="Notas">
+        <Input value={slot.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} placeholder="Cadência, dicas, ajustes…" />
       </Field>
       <p className="flex items-center gap-1 text-[11px] text-zinc-500">
-        <Link2 size={12} /> Give consecutive exercises the same group to superset them.
+        <Link2 size={12} /> Dê o mesmo grupo a exercícios seguidos para fazê-los em superset.
       </p>
     </div>
   );
@@ -653,20 +653,20 @@ function ProgressionField({
     <div className="space-y-2">
       <Field label={label}>
         <Select value={type} onChange={(e) => change(e.target.value)}>
-          {allowInherit && <option value="inherit">Program default</option>}
-          <option value="double">Double progression (reps → weight)</option>
-          <option value="rpe">RPE-based autoregulation</option>
-          <option value="linear">Linear (add weight each session)</option>
-          <option value="none">None</option>
+          {allowInherit && <option value="inherit">Padrão do programa</option>}
+          <option value="double">Progressão dupla (reps → carga)</option>
+          <option value="rpe">Autorregulação por RPE</option>
+          <option value="linear">Linear (mais carga a cada sessão)</option>
+          <option value="none">Nenhuma</option>
         </Select>
       </Field>
       {(value?.type === 'double' || value?.type === 'linear') && (
-        <Field label={`Weight increment (${unit})`} hint={value.type === 'double' ? 'Added once every working set hits the top of the rep range.' : 'Added after every successful session.'}>
+        <Field label={`Incremento de carga (${unit})`} hint={value.type === 'double' ? 'Somado quando todas as séries válidas batem o topo da faixa de reps.' : 'Somado após cada sessão bem-sucedida.'}>
           <NumberInput value={value.weightIncrement} step={0.5} min={0} onValue={(v) => onChange({ ...value, weightIncrement: v ?? 0 })} className="h-11" />
         </Field>
       )}
       {value?.type === 'rpe' && (
-        <Field label="Load change per RPE point (%)" hint="e.g. target @8, logged @9 → next session −3%.">
+        <Field label="Ajuste de carga por ponto de RPE (%)" hint="Ex.: alvo @8, registrado @9 → próxima sessão −3%.">
           <NumberInput value={value.percentPerRpe} step={0.5} min={0} onValue={(v) => onChange({ ...value, percentPerRpe: v ?? 0 })} className="h-11" />
         </Field>
       )}
@@ -699,12 +699,12 @@ function WeekToolsModal({
     onClose();
   };
   return (
-    <Modal open={open} onClose={onClose} title={`Week ${weekIndex + 1} tools`}>
+    <Modal open={open} onClose={onClose} title={`Ferramentas da semana ${weekIndex + 1}`}>
       <div className="space-y-4">
-        <Field label="Week label">
+        <Field label="Nome da semana">
           <Input
             value={week?.name ?? ''}
-            placeholder={`W${weekIndex + 1}`}
+            placeholder={`S${weekIndex + 1}`}
             onChange={(e) =>
               update((p) => ({ ...p, weeks: p.weeks.map((w, i) => (i === weekIndex ? { ...w, name: e.target.value || undefined } : w)) }))
             }
@@ -712,20 +712,20 @@ function WeekToolsModal({
         </Field>
         <div className="grid gap-2">
           <Button className="justify-start" disabled={!later} onClick={() => run((p) => copyWeekForward(p, weekIndex))}>
-            <CopyPlus size={18} /> Copy this week over the {later} later week{later === 1 ? '' : 's'}
+            <CopyPlus size={18} /> Copiar esta semana para a{later === 1 ? '' : 's'} {later} semana{later === 1 ? '' : 's'} seguinte{later === 1 ? '' : 's'}
           </Button>
           <Card className="space-y-2 bg-bg p-3">
             <div className="flex items-center gap-2 text-sm font-semibold">
-              <TrendingUp size={18} /> RPE ramp (RIR taper)
+              <TrendingUp size={18} /> Rampa de RPE (redução de RIR)
             </div>
             <p className="text-xs text-muted">
-              Copies this week forward and raises every working set's target RPE each week (deload weeks untouched). E.g. @7 →
-              7.5 → 8 → 8.5.
+              Copia esta semana para as seguintes e sobe o RPE alvo de cada série válida a cada semana (deloads não mudam). Ex.: @7 →
+              7,5 → 8 → 8,5.
             </p>
             <div className="flex gap-2">
-              <NumberInput value={step} onValue={setStep} step={0.5} min={0} max={2} className="h-11 w-24" aria-label="RPE step per week" />
+              <NumberInput value={step} onValue={setStep} step={0.5} min={0} max={2} className="h-11 w-24" aria-label="Aumento de RPE por semana" />
               <Button className="flex-1" disabled={!later} onClick={() => run((p) => applyRpeRamp(p, weekIndex, step ?? 0.5))}>
-                Apply +{step ?? 0.5} RPE/week
+                Aplicar +{String(step ?? 0.5).replace('.', ',')} RPE/semana
               </Button>
             </div>
           </Card>
@@ -734,11 +734,11 @@ function WeekToolsModal({
               className="justify-start"
               onClick={() => run((p) => ({ ...p, weeks: p.weeks.map((w, i) => (i === weekIndex ? { ...w, isDeload: false } : w)) }))}
             >
-              <Dumbbell size={18} /> Unmark deload
+              <Dumbbell size={18} /> Desmarcar deload
             </Button>
           ) : (
             <Button className="justify-start" onClick={() => run((p) => makeDeload(p, weekIndex))}>
-              <Dumbbell size={18} /> Make deload (½ sets, RPE −2)
+              <Dumbbell size={18} /> Tornar deload (½ séries, RPE −2)
             </Button>
           )}
           <Button
@@ -746,13 +746,13 @@ function WeekToolsModal({
             className="justify-start"
             disabled={program.weeks.length <= 1}
             onClick={() => {
-              if (!confirm(`Delete week ${weekIndex + 1}?`)) return;
+              if (!confirm(`Excluir a semana ${weekIndex + 1}?`)) return;
               update((p) => removeWeek(p, weekIndex));
               onDeleted();
               onClose();
             }}
           >
-            <Trash2 size={18} /> Delete week
+            <Trash2 size={18} /> Excluir semana
           </Button>
         </div>
       </div>
@@ -777,18 +777,18 @@ function ProgramMetaModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Program settings"
+      title="Configurações do programa"
       footer={
         <Button variant="primary" className="flex-1" onClick={onClose}>
-          <Check size={18} /> Done
+          <Check size={18} /> Pronto
         </Button>
       }
     >
       <div className="space-y-4">
-        <Field label="Name">
+        <Field label="Nome">
           <Input value={program.name} onChange={(e) => update((p) => ({ ...p, name: e.target.value }))} />
         </Field>
-        <Field label="Description / goals">
+        <Field label="Descrição / objetivos">
           <textarea
             value={program.description ?? ''}
             onChange={(e) => update((p) => ({ ...p, description: e.target.value || undefined }))}
@@ -797,19 +797,19 @@ function ProgramMetaModal({
           />
         </Field>
         <ProgressionField
-          label="Default progression rule"
+          label="Regra de progressão padrão"
           value={program.progression}
           unit={unit}
           onChange={(v) => update((p) => ({ ...p, progression: v ?? { type: 'none' } }))}
         />
-        <Field label="Current week" hint="Where the workout logger will pick up.">
+        <Field label="Semana atual" hint="De onde o registro de treinos vai continuar.">
           <Select
             value={program.currentWeekIndex}
             onChange={(e) => update((p) => ({ ...p, currentWeekIndex: Number(e.target.value) }))}
           >
             {program.weeks.map((w, i) => (
               <option key={w.id} value={i}>
-                {w.name || `Week ${i + 1}`}
+                {w.name || `Semana ${i + 1}`}
                 {w.isDeload ? ' (deload)' : ''}
               </option>
             ))}

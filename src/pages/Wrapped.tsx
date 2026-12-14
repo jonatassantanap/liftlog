@@ -11,7 +11,7 @@ import { computeWrapped, tonnageComparison } from '../lib/wrapped';
 import { useTrainingData } from './Progress';
 
 const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_NAMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 export default function WrappedPage() {
   const year = Number(useParams().year) || new Date().getFullYear();
@@ -19,50 +19,50 @@ export default function WrappedPage() {
   const exMap = useExerciseMap();
   const unit = useSettings().unit;
   const w = useMemo(() => (data ? computeWrapped(year, data.workouts, data.logs, exMap) : null), [data, year, exMap]);
-  const name = (id: string) => exMap.get(id)?.name ?? 'Unknown';
+  const name = (id: string) => exMap.get(id)?.name ?? 'Desconhecido';
 
   return (
     <>
       <PageHeader
         left={
-          <Link to="/progress" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Back">
+          <Link to="/progress" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Voltar">
             <ArrowLeft size={20} />
           </Link>
         }
-        title={`${year} Wrapped`}
+        title={`Retrospectiva ${year}`}
       />
       {w && (
         <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
           <div className="rounded-3xl bg-gradient-to-br from-lime-500/25 via-surface to-sky-500/20 p-6 text-center ring-1 ring-line">
-            <p className="text-sm font-semibold uppercase tracking-widest text-accent">Your year in lifting</p>
+            <p className="text-sm font-semibold uppercase tracking-widest text-accent">Seu ano de treinos</p>
             <p className="mt-2 text-7xl font-black tabular-nums">{w.workouts}</p>
-            <p className="text-lg font-bold">workouts</p>
+            <p className="text-lg font-bold">treinos</p>
             <p className="mt-1 text-sm text-muted">
-              {fmtHours(w.durationMs)} under the bar · {w.activeWeeks} active weeks
-              {year === new Date().getFullYear() ? ' so far' : ''}
+              {fmtHours(w.durationMs)} de treino · {w.activeWeeks} semanas ativas
+              {year === new Date().getFullYear() ? ' até agora' : ''}
             </p>
           </div>
 
           {w.workouts === 0 ? (
-            <p className="text-center text-muted">No workouts logged in {year}.</p>
+            <p className="text-center text-muted">Nenhum treino registrado em {year}.</p>
           ) : (
             <>
-              <Hero icon={<Weight />} label="Total lifted" value={fmtTonnage(w.tonnage, unit)} sub={tonnageComparison(w.tonnage, unit)} />
+              <Hero icon={<Weight />} label="Total levantado" value={fmtTonnage(w.tonnage, unit)} sub={tonnageComparison(w.tonnage, unit)} />
               <div className="grid grid-cols-2 gap-3">
-                <Mini icon={<Dumbbell size={18} />} label="Working sets" value={w.sets.toLocaleString()} />
-                <Mini icon={<TrendingUp size={18} />} label="Reps" value={w.reps.toLocaleString()} />
-                <Mini icon={<Trophy size={18} />} label="PR sets" value={String(w.prs)} />
-                <Mini icon={<Flame size={18} />} label="Longest streak" value={`${w.longestStreak} wk`} />
-                {w.favoriteDay && <Mini icon={<CalendarDays size={18} />} label="Favourite day" value={w.favoriteDay} />}
-                {w.favoriteTime && <Mini icon={<Clock size={18} />} label="Usually trains" value={w.favoriteTime} />}
+                <Mini icon={<Dumbbell size={18} />} label="Séries válidas" value={w.sets.toLocaleString('pt-BR')} />
+                <Mini icon={<TrendingUp size={18} />} label="Reps" value={w.reps.toLocaleString('pt-BR')} />
+                <Mini icon={<Trophy size={18} />} label="Séries recorde" value={String(w.prs)} />
+                <Mini icon={<Flame size={18} />} label="Maior sequência" value={`${w.longestStreak} sem.`} />
+                {w.favoriteDay && <Mini icon={<CalendarDays size={18} />} label="Dia favorito" value={w.favoriteDay} />}
+                {w.favoriteTime && <Mini icon={<Clock size={18} />} label="Costuma treinar de" value={w.favoriteTime} />}
               </div>
 
               {w.topExercises.length > 0 && (
                 <Card>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">Your #1 exercise</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">Seu exercício nº 1</p>
                   <p className="text-2xl font-black">{name(w.topExercises[0].id)}</p>
                   <p className="text-sm text-muted">
-                    {w.topExercises[0].sessions} sessions · {w.topExercises[0].sets} sets
+                    {w.topExercises[0].sessions} sessões · {w.topExercises[0].sets} séries
                   </p>
                   {w.topExercises.length > 1 && (
                     <ol className="mt-3 space-y-1 text-sm" start={2}>
@@ -72,7 +72,7 @@ export default function WrappedPage() {
                             <span className="mr-2 text-muted">{i + 2}.</span>
                             {name(e.id)}
                           </span>
-                          <span className="text-muted tabular-nums">{e.sessions} sessions</span>
+                          <span className="text-muted tabular-nums">{e.sessions} sessões</span>
                         </li>
                       ))}
                     </ol>
@@ -82,7 +82,7 @@ export default function WrappedPage() {
 
               {w.gains.length > 0 && (
                 <Card>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Biggest strength gains (e1RM)</p>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Maiores ganhos de força (1RM est.)</p>
                   <ul className="space-y-2">
                     {w.gains.map((g) => (
                       <li key={g.id} className="flex items-center justify-between gap-3">
@@ -101,7 +101,7 @@ export default function WrappedPage() {
 
               {w.muscles.length > 0 && (
                 <Card>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Most trained muscles (working sets)</p>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Músculos mais treinados (séries válidas)</p>
                   <ul className="space-y-1.5">
                     {w.muscles.map((m) => (
                       <li key={m.muscle} className="grid grid-cols-[6.5rem_1fr_2.5rem] items-center gap-2 text-sm">
@@ -117,11 +117,11 @@ export default function WrappedPage() {
               )}
 
               <Card>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Workouts per month</p>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Treinos por mês</p>
                 <Bars
-                  name="Workouts"
+                  name="Treinos"
                   height={180}
-                  format={(v) => `${v} workout${v === 1 ? '' : 's'}`}
+                  format={(v) => `${v} treino${v === 1 ? '' : 's'}`}
                   data={w.months.map((v, i) => ({ label: MONTHS[i], title: MONTH_NAMES[i], v }))}
                 />
               </Card>

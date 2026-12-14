@@ -106,7 +106,7 @@ export function extractJson(text: string): string {
   const start = t.indexOf('{');
   const end = t.lastIndexOf('}');
   if (start >= 0 && end > start) return t.slice(start, end + 1);
-  throw new ProgramFormatError('No program found. The text should contain a ```json block (or be the JSON itself).');
+  throw new ProgramFormatError('Nenhum programa encontrado. O texto deve ter um bloco ```json (ou ser o próprio JSON).');
 }
 
 /** JSON.parse that forgives what chat apps and phones commonly do to JSON. */
@@ -131,7 +131,7 @@ export function lenientJsonParse(src: string): unknown {
       firstError ??= e as Error;
     }
   }
-  throw new ProgramFormatError(`The program block isn't valid JSON (${firstError?.message ?? 'parse error'}).`);
+  throw new ProgramFormatError(`O bloco do programa não é um JSON válido (${firstError?.message ?? 'erro de leitura'}).`);
 }
 
 export function parseProgramText(text: string): ProgramFile {
@@ -139,10 +139,10 @@ export function parseProgramText(text: string): ProgramFile {
   const res = programFileSchema.safeParse(data);
   if (!res.success) {
     const msgs = res.error.issues.slice(0, 5).map((i) => `• ${formatPath(i.path)}: ${i.message}`);
-    throw new ProgramFormatError(`The program has ${res.error.issues.length} problem(s):\n${msgs.join('\n')}`);
+    throw new ProgramFormatError(`O programa tem ${res.error.issues.length} problema(s):\n${msgs.join('\n')}`);
   }
   if (res.data.format && res.data.format !== FORMAT_ID) {
-    throw new ProgramFormatError(`Unknown format "${res.data.format}" (expected "${FORMAT_ID}").`);
+    throw new ProgramFormatError(`Formato desconhecido "${res.data.format}" (esperado "${FORMAT_ID}").`);
   }
   return res.data;
 }
@@ -252,7 +252,7 @@ export function buildProgram(file: ProgramFile, resolve: (name: string, id?: str
     for (const e of d.exercises) {
       for (const k of Object.keys(e.byWeek ?? {})) {
         const w = Number(k);
-        if (!Number.isInteger(w) || w < 1 || w > weekCount) warnings.push(`${e.exercise}: byWeek "${k}" is not a week of this program — ignored.`);
+        if (!Number.isInteger(w) || w < 1 || w > weekCount) warnings.push(`${e.exercise}: byWeek "${k}" não é uma semana deste programa — ignorado.`);
       }
     }
   }

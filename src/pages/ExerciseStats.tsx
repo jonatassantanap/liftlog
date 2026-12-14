@@ -13,17 +13,17 @@ import { exerciseSessions, personalRecords, repMaxTable, PR_LABEL } from '../lib
 const RANGES = [
   { key: '3m', label: '3M', days: 91 },
   { key: '6m', label: '6M', days: 182 },
-  { key: '1y', label: '1Y', days: 365 },
-  { key: 'all', label: 'All', days: Infinity },
+  { key: '1y', label: '1A', days: 365 },
+  { key: 'all', label: 'Tudo', days: Infinity },
 ] as const;
 
 const METRICS = [
-  { key: 'e1rm', label: 'e1RM' },
-  { key: 'top', label: 'Top set' },
+  { key: 'e1rm', label: '1RM est.' },
+  { key: 'top', label: 'Série top' },
   { key: 'volume', label: 'Volume' },
 ] as const;
 
-const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDate = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export default function ExerciseStatsPage() {
   const { id = '' } = useParams();
@@ -61,7 +61,7 @@ export default function ExerciseStatsPage() {
   }, [data, range, settings.e1rmFormula, settings.prBaselineDate]);
 
   if (data === undefined || !view) return null;
-  const name = data.ex?.name ?? 'Exercise';
+  const name = data.ex?.name ?? 'Exercício';
   const r = view.records;
   const bySessionDate = new Map(view.shown.map((s) => [s.date, s]));
 
@@ -69,14 +69,14 @@ export default function ExerciseStatsPage() {
     <>
       <PageHeader
         left={
-          <Link to="/progress" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Back">
+          <Link to="/progress" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Voltar">
             <ArrowLeft size={20} />
           </Link>
         }
         title={name}
         right={
           data.ex && (
-            <IconButton label="Edit exercise" onClick={() => setEditing(true)}>
+            <IconButton label="Editar exercício" onClick={() => setEditing(true)}>
               <Pencil size={18} />
             </IconButton>
           )
@@ -84,17 +84,17 @@ export default function ExerciseStatsPage() {
       />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
         {view.sessions.length === 0 ? (
-          <EmptyState icon={<Trophy size={48} />} title="No sets logged yet" body="Charts and records appear after your first workout with this exercise." />
+          <EmptyState icon={<Trophy size={48} />} title="Nenhuma série registrada" body="Gráficos e recordes aparecem depois do primeiro treino com este exercício." />
         ) : (
           <>
             {/* Records */}
             <div className="grid grid-cols-3 gap-2">
-              <Record label="Best e1RM" value={r.e1rm ? `${Math.round(r.e1rm.e1rm ?? 0)}` : '—'} sub={r.e1rm ? `${r.e1rm.weight}×${r.e1rm.reps}` : ''} unit={unit} />
-              <Record label="Heaviest" value={r.weight ? `${r.weight.weight}` : '—'} sub={r.weight ? `× ${r.weight.reps}` : ''} unit={unit} />
-              <Record label="Most reps" value={r.reps ? `${r.reps.reps}` : '—'} sub={r.reps ? `@ ${r.reps.weight} ${unit}` : ''} />
+              <Record label="Melhor 1RM est." value={r.e1rm ? `${Math.round(r.e1rm.e1rm ?? 0)}` : '—'} sub={r.e1rm ? `${r.e1rm.weight}×${r.e1rm.reps}` : ''} unit={unit} />
+              <Record label="Maior carga" value={r.weight ? `${r.weight.weight}` : '—'} sub={r.weight ? `× ${r.weight.reps}` : ''} unit={unit} />
+              <Record label="Mais reps" value={r.reps ? `${r.reps.reps}` : '—'} sub={r.reps ? `@ ${r.reps.weight} ${unit}` : ''} />
             </div>
             {settings.prBaselineDate && (
-              <p className="text-center text-xs text-muted">Records since {fmtDate(new Date(`${settings.prBaselineDate}T00:00:00`).getTime())} (PR baseline in Settings)</p>
+              <p className="text-center text-xs text-muted">Recordes desde {fmtDate(new Date(`${settings.prBaselineDate}T00:00:00`).getTime())} (data-base de recordes em Ajustes)</p>
             )}
 
             {/* Chart */}
@@ -119,23 +119,23 @@ export default function ExerciseStatsPage() {
                 ))}
               </div>
               <h2 className="text-sm font-bold">
-                {metric === 'e1rm' ? `Best estimated 1RM per session (${unit})` : metric === 'top' ? `Heaviest set per session (${unit})` : `Volume per session (${unit} × reps)`}
+                {metric === 'e1rm' ? `Melhor 1RM estimado por sessão (${unit})` : metric === 'top' ? `Série mais pesada por sessão (${unit})` : `Volume por sessão (${unit} × reps)`}
               </h2>
               {view.shown.length === 0 ? (
-                <p className="py-10 text-center text-sm text-muted">No sessions in this range.</p>
+                <p className="py-10 text-center text-sm text-muted">Nenhuma sessão neste período.</p>
               ) : metric === 'volume' ? (
                 <Bars
                   name="Volume"
-                  format={(v) => `${v.toLocaleString()} ${unit}`}
+                  format={(v) => `${v.toLocaleString('pt-BR')} ${unit}`}
                   data={view.shown.map((s) => ({
-                    label: new Date(s.date).toLocaleDateString(undefined, { day: 'numeric', month: 'numeric' }),
+                    label: new Date(s.date).toLocaleDateString('pt-BR', { day: 'numeric', month: 'numeric' }),
                     title: fmtDate(s.date),
                     v: Math.round(s.volume),
                   }))}
                 />
               ) : (
                 <TimeLine
-                  name={metric === 'e1rm' ? 'e1RM' : 'Top set'}
+                  name={metric === 'e1rm' ? '1RM est.' : 'Série top'}
                   unit={unit}
                   data={view.shown.map((s) => ({ t: s.date, v: metric === 'e1rm' ? Math.round(s.bestE1rm * 10) / 10 : s.topWeight }))}
                   detail={(t) => {
@@ -148,7 +148,7 @@ export default function ExerciseStatsPage() {
 
             {/* Rep maxes */}
             <Card>
-              <h2 className="mb-2 text-sm font-bold">Rep maxes</h2>
+              <h2 className="mb-2 text-sm font-bold">Recordes por repetição</h2>
               <div className="grid grid-cols-5 gap-1.5 text-center">
                 {view.repMax.map((rm) => (
                   <div key={rm.reps} className="rounded-lg bg-bg py-2">
@@ -157,12 +157,12 @@ export default function ExerciseStatsPage() {
                   </div>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-muted">Heaviest weight you've lifted for at least that many reps.</p>
+              <p className="mt-2 text-xs text-muted">A maior carga que você levantou para pelo menos esse número de reps.</p>
             </Card>
 
             {/* History (also the chart's table view) */}
             <section className="space-y-2">
-              <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">History</h2>
+              <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Histórico</h2>
               {[...view.sessions].reverse().map((s) => (
                 <Card key={s.workoutId} className="p-3">
                   <div className="mb-1.5 flex items-baseline justify-between">
@@ -170,7 +170,7 @@ export default function ExerciseStatsPage() {
                       {fmtDate(s.date)}
                     </Link>
                     <span className="text-xs text-muted">
-                      e1RM {Math.round(s.bestE1rm)} · {Math.round(s.volume).toLocaleString()} {unit}
+                      1RM est. {Math.round(s.bestE1rm)} · {Math.round(s.volume).toLocaleString('pt-BR')} {unit}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -183,7 +183,7 @@ export default function ExerciseStatsPage() {
                         )}
                         title={l.prFlags?.map((f) => PR_LABEL[f]).join(', ')}
                       >
-                        {l.type === 'warmup' ? 'W ' : l.type === 'drop' ? 'D ' : ''}
+                        {l.type === 'warmup' ? 'Aq ' : l.type === 'drop' ? 'D ' : ''}
                         {l.weight}×{l.reps}
                         {l.rpe != null ? ` @${l.rpe}` : ''}
                         {l.prFlags?.length ? ' 🏆' : ''}

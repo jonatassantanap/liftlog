@@ -22,7 +22,7 @@ import { ProgramFormatError } from '../lib/programFormat';
 
 type Step = 'pick' | 'map' | 'review' | 'done';
 
-const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDate = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
 
 async function fileToTable(file: File): Promise<string[][]> {
   if (file.name.toLowerCase().endsWith('.xlsx')) {
@@ -97,7 +97,7 @@ export default function ImportHistoryPage() {
     setError('');
     try {
       const p = applyMapping(t, m, settings.unit);
-      if (!p.workouts.length) throw new ProgramFormatError('No workouts could be read with this mapping. Check that the date, exercise and reps columns are right.');
+      if (!p.workouts.length) throw new ProgramFormatError('Nenhum treino pôde ser lido com esse mapeamento. Confira se as colunas de data, exercício e reps estão certas.');
       setMapping(m);
       setSource(label);
       setFileUnit(m.weightUnit ?? settings.unit);
@@ -114,7 +114,7 @@ export default function ImportHistoryPage() {
       window.scrollTo({ top: 0 });
       return true;
     } catch (e) {
-      setError(e instanceof ProgramFormatError ? e.message : `Couldn't read the file with that mapping: ${(e as Error).message}`);
+      setError(e instanceof ProgramFormatError ? e.message : `Não consegui ler o arquivo com esse mapeamento: ${(e as Error).message}`);
       return false;
     }
   };
@@ -124,16 +124,16 @@ export default function ImportHistoryPage() {
     setBusy('reading');
     try {
       const t = await fileToTable(f);
-      if (t.length < 2) throw new Error('The file looks empty.');
+      if (t.length < 2) throw new Error('O arquivo parece vazio.');
       setTable(t);
       setFileName(f.name);
       const preset = detectPreset(t[0]);
-      if (!preset || !reviewWith(preset.mapping, `Recognised as a ${preset.preset.label}`, t)) {
+      if (!preset || !reviewWith(preset.mapping, `Reconhecido: ${preset.preset.label}`, t)) {
         setMapping(null);
         setStep('map');
       }
     } catch (e) {
-      setError(`Couldn't read that file: ${(e as Error).message}`);
+      setError(`Não consegui ler esse arquivo: ${(e as Error).message}`);
     } finally {
       setBusy('');
       if (fileRef.current) fileRef.current.value = '';
@@ -145,7 +145,7 @@ export default function ImportHistoryPage() {
     setError('');
     try {
       const m = await extractHistoryMapping(settings.ai, prompt);
-      reviewWith(m, 'Columns mapped by Claude');
+      reviewWith(m, 'Colunas mapeadas pelo Claude');
     } catch (e) {
       setError(await aiErrorMessage(e));
     } finally {
@@ -158,11 +158,11 @@ export default function ImportHistoryPage() {
     setBusy('import');
     setError('');
     setSlow(false);
-    setProgressMsg('Preparing…');
+    setProgressMsg('Preparando…');
     const watchdog = setTimeout(() => setSlow(true), 30_000);
     try {
       const { resolve, created } = resolveRows(rows);
-      const r = await importHistory(parsed, resolve, created, `${fileName} · imported ${new Date().toLocaleDateString()}`, {
+      const r = await importHistory(parsed, resolve, created, `${fileName} · importado em ${new Date().toLocaleDateString('pt-BR')}`, {
         skipDaysWithWorkouts: overlaps > 0 && skipOverlaps,
         onProgress: setProgressMsg,
       });
@@ -171,7 +171,7 @@ export default function ImportHistoryPage() {
       window.scrollTo({ top: 0 });
     } catch (e) {
       const err = e as Error;
-      setError(`Import failed: ${err.name && err.name !== 'Error' ? `${err.name}: ` : ''}${err.message}`);
+      setError(`A importação falhou: ${err.name && err.name !== 'Error' ? `${err.name}: ` : ''}${err.message}`);
     } finally {
       clearTimeout(watchdog);
       setBusy('');
@@ -188,27 +188,27 @@ export default function ImportHistoryPage() {
     <>
       <PageHeader
         left={
-          <Link to="/settings" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Back">
+          <Link to="/settings" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Voltar">
             <ArrowLeft size={20} />
           </Link>
         }
-        title="Import workout history"
+        title="Importar histórico de treinos"
       />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
         {step === 'pick' && (
           <Card className="space-y-3">
             <div className="flex items-center gap-2">
               <History size={20} className="text-accent" />
-              <h2 className="text-base font-bold">Bring your past workouts</h2>
+              <h2 className="text-base font-bold">Traga seus treinos antigos</h2>
             </div>
             <p className="text-sm text-zinc-300">
-              Upload the CSV (or Excel) export from your old app. Strong and Hevy exports are recognised automatically. For anything else,
-              an AI chat tells LiftLog what each column means, and LiftLog converts every row itself, even years of data.
+              Envie o CSV (ou Excel) exportado do seu app antigo. Exportações do Strong e do Hevy são reconhecidas sozinhas. Para outros formatos,
+              um chat de IA diz ao app o que cada coluna significa, e o próprio app converte todas as linhas, mesmo anos de dados.
             </p>
             <Button variant="primary" className="w-full" disabled={!!busy || !library} onClick={() => fileRef.current?.click()}>
-              {busy === 'reading' ? <Loader2 size={18} className="animate-spin" /> : <FileUp size={18} />} Choose file (.csv, .xlsx)
+              {busy === 'reading' ? <Loader2 size={18} className="animate-spin" /> : <FileUp size={18} />} Escolher arquivo (.csv, .xlsx)
             </Button>
-            <p className="text-xs text-zinc-500">Nothing is uploaded anywhere; the file is read on this phone. Importing the same file twice won't create duplicates.</p>
+            <p className="text-xs text-zinc-500">Nada é enviado para lugar nenhum; o arquivo é lido neste celular. Importar o mesmo arquivo duas vezes não cria duplicados.</p>
           </Card>
         )}
         <input
@@ -223,17 +223,17 @@ export default function ImportHistoryPage() {
           <>
             <Card className="space-y-2">
               <p className="text-sm">
-                <b>{fileName}</b>: {(table.length - 1).toLocaleString()} rows, {table[0]?.length} columns
+                <b>{fileName}</b>: {(table.length - 1).toLocaleString('pt-BR')} linhas, {table[0]?.length} colunas
               </p>
-              <p className="truncate text-xs text-muted">Columns: {table[0]?.join(' · ')}</p>
+              <p className="truncate text-xs text-muted">Colunas: {table[0]?.join(' · ')}</p>
             </Card>
 
             <Card className="space-y-3">
-              <h2 className="text-base font-bold">1. Ask an AI chat what the columns mean</h2>
+              <h2 className="text-base font-bold">1. Pergunte a um chat de IA o que as colunas significam</h2>
               <ol className="list-decimal space-y-1 pl-5 text-sm text-zinc-300">
-                <li>Copy the message (it has your column names, a few sample rows and your exercise names, not the whole file).</li>
-                <li>Paste it into any AI chat (Claude, ChatGPT…).</li>
-                <li>Paste the reply below and tap <b>Use this mapping</b>.</li>
+                <li>Copie a mensagem (ela tem os nomes das colunas, algumas linhas de exemplo e os nomes dos exercícios, não o arquivo inteiro).</li>
+                <li>Cole em qualquer chat de IA (Claude, ChatGPT…).</li>
+                <li>Cole a resposta abaixo e toque em <b>Usar este mapeamento</b>.</li>
               </ol>
               <div className="flex gap-2">
                 <Button
@@ -246,11 +246,11 @@ export default function ImportHistoryPage() {
                     }
                   }}
                 >
-                  {copied ? <Check size={18} /> : <ClipboardCopy size={18} />} {copied ? 'Copied!' : 'Copy message'}
+                  {copied ? <Check size={18} /> : <ClipboardCopy size={18} />} {copied ? 'Copiado!' : 'Copiar mensagem'}
                 </Button>
                 {'share' in navigator && (
                   <Button onClick={() => navigator.share({ text: prompt }).catch(() => {})}>
-                    <Share2 size={18} /> Share
+                    <Share2 size={18} /> Compartilhar
                   </Button>
                 )}
               </div>
@@ -258,7 +258,7 @@ export default function ImportHistoryPage() {
                 value={reply}
                 onChange={(e) => setReply(e.target.value)}
                 rows={6}
-                placeholder="Paste the AI's reply here…"
+                placeholder="Cole aqui a resposta da IA…"
                 className="w-full rounded-xl border border-line bg-bg p-3 font-mono text-[13px] outline-none focus:border-accent"
                 spellCheck={false}
                 autoCapitalize="off"
@@ -269,26 +269,26 @@ export default function ImportHistoryPage() {
                 disabled={!reply.trim()}
                 onClick={() => {
                   try {
-                    reviewWith(parseMappingText(reply), 'Columns mapped by your AI chat');
+                    reviewWith(parseMappingText(reply), 'Colunas mapeadas pelo seu chat de IA');
                   } catch (e) {
                     setError((e as Error).message);
                   }
                 }}
               >
-                Use this mapping
+                Usar este mapeamento
               </Button>
             </Card>
 
             <Card className="space-y-2">
-              <h2 className="text-base font-bold">…or let LiftLog ask Claude</h2>
+              <h2 className="text-base font-bold">…ou deixe o app perguntar ao Claude</h2>
               {hasKey ? (
                 <Button className="w-full" disabled={busy === 'ai'} onClick={askClaude}>
                   {busy === 'ai' ? <Loader2 size={18} className="animate-spin" /> : <Bot size={18} />}
-                  {busy === 'ai' ? 'Reading the columns…' : 'Map columns with Claude'}
+                  {busy === 'ai' ? 'Lendo as colunas…' : 'Mapear colunas com o Claude'}
                 </Button>
               ) : (
                 <p className="text-sm text-muted">
-                  Needs an API key (<Link to="/settings" className="text-accent underline">Settings</Link>). The chat option above works without one.
+                  Precisa de uma chave de API (<Link to="/settings" className="text-accent underline">Ajustes</Link>). A opção do chat acima funciona sem chave.
                 </p>
               )}
             </Card>
@@ -302,9 +302,9 @@ export default function ImportHistoryPage() {
                 <CheckCircle2 size={16} /> {source}
               </p>
               <div className="grid grid-cols-3 gap-2 text-center">
-                <Stat label="Workouts" value={parsed.workouts.length.toLocaleString()} />
-                <Stat label="Sets" value={totalSets.toLocaleString()} />
-                <Stat label="Exercises" value={String(parsed.exerciseCounts.size)} />
+                <Stat label="Treinos" value={parsed.workouts.length.toLocaleString('pt-BR')} />
+                <Stat label="Séries" value={totalSets.toLocaleString('pt-BR')} />
+                <Stat label="Exercícios" value={String(parsed.exerciseCounts.size)} />
               </div>
               {parsed.workouts.length > 0 && (
                 <p className="text-center text-sm text-muted">
@@ -313,7 +313,7 @@ export default function ImportHistoryPage() {
               )}
               {!mapping?.columns.unit && (
                 <div className="flex items-center gap-2 text-sm">
-                  <span className="flex-1">Weights in the file are in</span>
+                  <span className="flex-1">As cargas no arquivo estão em</span>
                   <div className="flex rounded-lg bg-bg p-0.5">
                     {(['kg', 'lb'] as const).map((u) => (
                       <button
@@ -330,7 +330,7 @@ export default function ImportHistoryPage() {
               )}
               {fileUnit !== settings.unit && !mapping?.columns.unit && (
                 <p className="text-xs text-muted">
-                  They'll be converted to {settings.unit} (your app unit).
+                  Elas serão convertidas para {settings.unit} (a unidade do app).
                 </p>
               )}
               {[...parsed.warnings, ...(mapping?.notes ?? [])].map((w) => (
@@ -342,22 +342,22 @@ export default function ImportHistoryPage() {
                 <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
                   <p className="flex gap-2 text-amber-200">
                     <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-                    {overlaps.toLocaleString()} of these workouts are on days you already have a workout in LiftLog (for example, the same sessions logged in
-                    another app you imported).
+                    {overlaps.toLocaleString('pt-BR')} destes treinos caem em dias que já têm treino no app (por exemplo, as mesmas sessões registradas em
+                    outro app que você importou).
                   </p>
                   <label className="flex items-center gap-2">
                     <input type="checkbox" checked={skipOverlaps} onChange={(e) => setSkipOverlaps(e.target.checked)} className="h-5 w-5 accent-lime-400" />
-                    Skip those days (recommended if the apps overlap)
+                    Pular esses dias (recomendado se os apps se sobrepõem)
                   </label>
                 </div>
               )}
               {skippedTotal > 0 && (
                 <details className="text-sm text-muted">
-                  <summary>{skippedTotal.toLocaleString()} rows skipped</summary>
+                  <summary>{skippedTotal.toLocaleString('pt-BR')} linhas ignoradas</summary>
                   <ul className="mt-1 list-disc pl-5">
                     {Object.entries(parsed.skipped).map(([reason, n]) => (
                       <li key={reason}>
-                        {reason}: {n.toLocaleString()}
+                        {reason}: {n.toLocaleString('pt-BR')}
                       </li>
                     ))}
                   </ul>
@@ -366,13 +366,13 @@ export default function ImportHistoryPage() {
             </Card>
 
             <Card className="space-y-2">
-              <h2 className="text-sm font-bold">Check a couple of workouts</h2>
+              <h2 className="text-sm font-bold">Confira alguns treinos</h2>
               {[parsed.workouts[parsed.workouts.length - 1], parsed.workouts[0]]
                 .filter((w, i, a) => w && a.indexOf(w) === i)
                 .map((w) => (
                   <div key={w.key} className="rounded-xl bg-bg p-3 text-sm">
                     <p className="font-semibold">
-                      {w.name} · {new Date(w.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                      {w.name} · {new Date(w.startedAt).toLocaleString('pt-BR', { dateStyle: 'medium', timeStyle: 'short' })}
                     </p>
                     <ul className="mt-1 space-y-0.5 text-zinc-300">
                       {[...new Set(w.sets.map((s) => s.exercise))].slice(0, 6).map((ex) => (
@@ -381,7 +381,7 @@ export default function ImportHistoryPage() {
                           <span className="text-muted tabular-nums">
                             {w.sets
                               .filter((s) => s.exercise === ex)
-                              .map((s) => `${s.type === 'warmup' ? 'W ' : s.type === 'drop' ? 'D ' : ''}${s.weight}×${s.reps}`)
+                              .map((s) => `${s.type === 'warmup' ? 'Aq ' : s.type === 'drop' ? 'D ' : ''}${s.weight}×${s.reps}`)
                               .join(', ')}
                           </span>
                         </li>
@@ -389,18 +389,18 @@ export default function ImportHistoryPage() {
                     </ul>
                   </div>
                 ))}
-              <p className="text-xs text-zinc-500">Weights shown in {settings.unit}. If dates or numbers look wrong, go back and fix the mapping.</p>
+              <p className="text-xs text-zinc-500">Cargas mostradas em {settings.unit}. Se datas ou números parecerem errados, volte e corrija o mapeamento.</p>
             </Card>
 
             <ExerciseMatchList rows={rows} setRows={setRows} library={library} />
 
             <div className="flex gap-2">
-              <Button onClick={() => setStep(detectPreset(table[0]) ? 'pick' : 'map')}>Back</Button>
+              <Button onClick={() => setStep(detectPreset(table[0]) ? 'pick' : 'map')}>Voltar</Button>
               <Button variant="primary" size="lg" className="flex-1" disabled={busy === 'import'} onClick={doImport}>
                 {busy === 'import' ? <Loader2 size={20} className="animate-spin" /> : <Check size={20} />}
                 {(() => {
                   const n = parsed.workouts.length - (skipOverlaps ? overlaps : 0);
-                  return `Import ${n.toLocaleString()} workout${n === 1 ? '' : 's'}`;
+                  return `Importar ${n.toLocaleString('pt-BR')} treino${n === 1 ? '' : 's'}`;
                 })()}
               </Button>
             </div>
@@ -409,7 +409,7 @@ export default function ImportHistoryPage() {
                 <p className="text-accent">{progressMsg}</p>
                 {slow && (
                   <p className="text-amber-300">
-                    This is taking much longer than it should (it normally takes a few seconds). LiftLog may also be open in another window or browser tab, which blocks saving: close every LiftLog window (including in recent apps), reopen it and try again. Your data is safe; importing again won't create duplicates.
+                    Está demorando muito mais que o normal (costuma levar poucos segundos). O app pode estar aberto em outra janela ou aba, o que bloqueia o salvamento: feche todas as janelas do app (inclusive nos apps recentes), abra de novo e tente outra vez. Seus dados estão seguros; importar de novo não cria duplicados.
                   </p>
                 )}
               </div>
@@ -421,25 +421,25 @@ export default function ImportHistoryPage() {
           <Card className="space-y-3 text-center">
             <CheckCircle2 size={40} className="mx-auto text-accent" />
             <p className="text-xl font-black">
-              Imported {result.workouts.toLocaleString()} workout{result.workouts === 1 ? '' : 's'}
+              {result.workouts.toLocaleString('pt-BR')} treino{result.workouts === 1 ? '' : 's'} importado{result.workouts === 1 ? '' : 's'}
             </p>
             <p className="text-sm text-muted">
-              {result.sets.toLocaleString()} sets
-              {result.duplicates ? ` · ${result.duplicates.toLocaleString()} already in LiftLog (skipped)` : ''}
-              {result.createdExercises ? ` · ${result.createdExercises} new exercises` : ''}
+              {result.sets.toLocaleString('pt-BR')} séries
+              {result.duplicates ? ` · ${result.duplicates.toLocaleString('pt-BR')} já estavam no app (ignorados)` : ''}
+              {result.createdExercises ? ` · ${result.createdExercises} exercícios novos` : ''}
             </p>
-            <p className="text-sm text-zinc-300">Your charts, records and Wrapped now include this history. PR badges were recalculated across everything.</p>
+            <p className="text-sm text-zinc-300">Gráficos, recordes e retrospectiva agora incluem esse histórico. As marcas de recorde foram recalculadas em tudo.</p>
             <div className="flex gap-2">
               <Link to="/settings" className="flex-1">
-                <Button className="w-full">Done</Button>
+                <Button className="w-full">Concluir</Button>
               </Link>
               <Link to="/progress" className="flex-1">
                 <Button variant="primary" className="w-full">
-                  See progress
+                  Ver progresso
                 </Button>
               </Link>
             </div>
-            <p className="text-xs text-zinc-500">Changed your mind? Settings → Imported history → Undo.</p>
+            <p className="text-xs text-zinc-500">Mudou de ideia? Ajustes → Histórico importado → Desfazer.</p>
           </Card>
         )}
 

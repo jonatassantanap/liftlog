@@ -26,7 +26,7 @@ function plateStyle(w: number, unit: string) {
 
 export function PlateBar({ perSide, unit }: { perSide: number[]; unit: string }) {
   return (
-    <div className="flex h-24 items-center" aria-label={`Per side: ${perSide.join(', ') || 'empty bar'}`}>
+    <div className="flex h-24 items-center" aria-label={`Por lado: ${perSide.join(', ') || 'barra vazia'}`}>
       <div className="h-3 w-6 rounded-l bg-zinc-500" />
       <div className="h-5 w-2 bg-zinc-400" />
       {perSide.map((p, i) => {
@@ -40,7 +40,7 @@ export function PlateBar({ perSide, unit }: { perSide: number[]; unit: string })
 
 export function PlateCalculatorModal({ open, onClose, initialWeight }: { open: boolean; onClose: () => void; initialWeight?: number }) {
   return (
-    <Modal open={open} onClose={onClose} title="Plate calculator">
+    <Modal open={open} onClose={onClose} title="Calculadora de anilhas">
       {open && <Body initialWeight={initialWeight} />}
     </Modal>
   );
@@ -61,17 +61,17 @@ function Body({ initialWeight }: { initialWeight?: number }) {
   return (
     <div className="space-y-4">
       <div className="flex items-end gap-2">
-        <Button className="h-14 w-14" onClick={() => setTarget((t) => Math.max(0, (t ?? 0) - step))} aria-label="Decrease">
+        <Button className="h-14 w-14" onClick={() => setTarget((t) => Math.max(0, (t ?? 0) - step))} aria-label="Diminuir">
           <Minus />
         </Button>
-        <Field label={`Target (${s.unit})`}>
+        <Field label={`Carga alvo (${s.unit})`}>
           <NumberInput value={target} onValue={setTarget} step={step} className="h-14 text-2xl font-black" />
         </Field>
-        <Button className="h-14 w-14" onClick={() => setTarget((t) => (t ?? 0) + step)} aria-label="Increase">
+        <Button className="h-14 w-14" onClick={() => setTarget((t) => (t ?? 0) + step)} aria-label="Aumentar">
           <Plus />
         </Button>
       </div>
-      <Field label="Bar">
+      <Field label="Barra">
         <Select value={barId} onChange={(e) => setBarId(e.target.value)}>
           {s.barbells.map((b) => (
             <option key={b.id} value={b.id}>
@@ -89,20 +89,20 @@ function Body({ initialWeight }: { initialWeight?: number }) {
                 .sort((a, b) => Number(b[0]) - Number(a[0]))
                 .map(([w, n]) => `${n > 1 ? `${n}×` : ''}${w}`)
                 .join(' + ')
-            : 'Empty bar'}{' '}
-          <span className="text-sm font-medium text-muted">per side</span>
+            : 'Barra vazia'}{' '}
+          <span className="text-sm font-medium text-muted">por lado</span>
         </p>
-        {res.belowBar && <p className="text-center text-sm text-amber-400">Target is lighter than the bar.</p>}
+        {res.belowBar && <p className="text-center text-sm text-amber-400">A carga alvo é menor que a barra.</p>}
         {res.remainder > 0 && !res.belowBar && (
           <p className="text-center text-sm text-amber-400">
-            Closest with your plates: {res.achieved} {s.unit} ({res.remainder} short)
+            Mais perto possível com suas anilhas: {res.achieved} {s.unit} (faltam {res.remainder})
           </p>
         )}
       </div>
 
       {ramp.length > 0 && (
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Warm-up ramp ({template.name})</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Aquecimento ({template.name})</p>
           <ul className="divide-y divide-line/50 rounded-xl border border-line/60">
             {ramp.map((w, i) => {
               const r = calculatePlates(w.weight, bar?.weight ?? 0, s.plates);
@@ -111,7 +111,7 @@ function Body({ initialWeight }: { initialWeight?: number }) {
                   <span className="font-semibold tabular-nums">
                     {r.achieved} × {w.reps}
                   </span>
-                  <span className="text-muted">{r.perSide.length ? r.perSide.join(' + ') : 'bar'} /side</span>
+                  <span className="text-muted">{r.perSide.length ? r.perSide.join(' + ') : 'barra'} /lado</span>
                 </li>
               );
             })}

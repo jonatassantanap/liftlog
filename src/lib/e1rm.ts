@@ -30,9 +30,9 @@ export function floorTo(n: number, step: number): number {
   return Math.round(Math.floor(n / step + 1e-9) * step * 1000) / 1000;
 }
 
-/** RPE → reps in reserve label, e.g. 8 → "2 RIR", 10 → "Failure". */
+/** RPE → reps in reserve label, e.g. 8 → "sobram 2 reps", 10 → "Falha". */
 export function rirLabel(rpe: number): string {
   const rir = 10 - rpe;
-  if (rir <= 0) return 'Failure (0 RIR)';
-  return `${rir} rep${rir === 1 ? '' : 's'} left`;
+  if (rir <= 0) return 'Falha (0 RIR)';
+  return `sobra${rir === 1 ? '' : 'm'} ${String(rir).replace('.', ',')} rep${rir === 1 ? '' : 's'}`;
 }

@@ -53,7 +53,7 @@ export default function ImportProgramPage() {
     try {
       review(parseProgramText(raw));
     } catch (e) {
-      setError(e instanceof ProgramFormatError ? e.message : `Couldn't read that: ${(e as Error).message}`);
+      setError(e instanceof ProgramFormatError ? e.message : `Não consegui ler isso: ${(e as Error).message}`);
     }
   };
 
@@ -62,7 +62,7 @@ export default function ImportProgramPage() {
     if (!library || aiBusy) return;
     setError('');
     if (source.length > MAX_SOURCE_CHARS) {
-      setError(`That's too much text for one import (${Math.round(source.length / 1000)}k characters). Try one sheet or a few weeks at a time.`);
+      setError(`Texto demais para uma importação (${Math.round(source.length / 1000)} mil caracteres). Tente uma aba ou algumas semanas por vez.`);
       return;
     }
     setAiBusy(true);
@@ -81,7 +81,7 @@ export default function ImportProgramPage() {
     setError('');
     try {
       const t = await spreadsheetToText(f);
-      if (!t.trim()) return setError('That file looks empty.');
+      if (!t.trim()) return setError('Esse arquivo parece vazio.');
       setText(t);
       // A LiftLog-format file can be read directly, no AI needed.
       try {
@@ -125,7 +125,7 @@ export default function ImportProgramPage() {
 
   const share = async () => {
     try {
-      await navigator.share({ title: 'LiftLog program request', text: instructions });
+      await navigator.share({ title: 'Pedido de programa (HealthLog)', text: instructions });
     } catch {
       /* cancelled */
     }
@@ -153,7 +153,7 @@ export default function ImportProgramPage() {
             navigate(`/programs/${id}`, { replace: true });
           } catch (e) {
             const err = e as Error;
-            toast(`Couldn't save the program: ${err.name && err.name !== 'Error' ? `${err.name}: ` : ''}${err.message}`, 'error');
+            toast(`Não consegui salvar o programa: ${err.name && err.name !== 'Error' ? `${err.name}: ` : ''}${err.message}`, 'error');
           } finally {
             setSaving(false);
           }
@@ -168,48 +168,48 @@ export default function ImportProgramPage() {
     <>
       <PageHeader
         left={
-          <Link to="/programs" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Back">
+          <Link to="/programs" className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Voltar">
             <ArrowLeft size={20} />
           </Link>
         }
-        title="Import program"
+        title="Importar programa"
       />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
         <Card className="space-y-3">
           <div className="flex items-center gap-2">
             <Sparkles size={20} className="text-accent" />
-            <h2 className="text-base font-bold">Get a program from an AI chat</h2>
+            <h2 className="text-base font-bold">Pegar um programa de um chat de IA</h2>
           </div>
           <ol className="list-decimal space-y-1.5 pl-5 text-sm text-zinc-300">
-            <li>Copy the instructions below.</li>
+            <li>Copie as instruções abaixo.</li>
             <li>
-              Paste them into any AI chat (Claude, ChatGPT…) and fill in the <b>About me</b> part: goals, days per week, equipment.
+              Cole em qualquer chat de IA (Claude, ChatGPT…) e preencha a parte <b>About me</b> (pode escrever em português): objetivos, dias por semana, equipamentos.
             </li>
-            <li>When it replies, copy the whole answer (or download it as a file) and bring it back here.</li>
+            <li>Quando responder, copie a resposta inteira (ou baixe como arquivo) e traga de volta aqui.</li>
           </ol>
           <div className="flex gap-2">
             <Button variant="primary" className="flex-1" onClick={copyInstructions} disabled={!instructions}>
-              {copied ? <Check size={18} /> : <ClipboardCopy size={18} />} {copied ? 'Copied!' : 'Copy instructions'}
+              {copied ? <Check size={18} /> : <ClipboardCopy size={18} />} {copied ? 'Copiado!' : 'Copiar instruções'}
             </Button>
             {'share' in navigator && (
-              <Button onClick={share} disabled={!instructions} aria-label="Share instructions">
-                <Share2 size={18} /> Share
+              <Button onClick={share} disabled={!instructions} aria-label="Compartilhar instruções">
+                <Share2 size={18} /> Compartilhar
               </Button>
             )}
           </div>
           <p className="text-xs text-zinc-500">
-            No API key needed. The instructions include the import format and your exercise library, so the AI uses names LiftLog
-            recognises.
+            Não precisa de chave de API. As instruções trazem o formato de importação e sua biblioteca de exercícios, então a IA usa nomes que o
+            app reconhece.
           </p>
         </Card>
 
         <Card className="space-y-3">
           <div className="flex items-center gap-2">
             <Wand2 size={20} className="text-accent" />
-            <h2 className="text-base font-bold">Import the answer</h2>
+            <h2 className="text-base font-bold">Importar a resposta</h2>
           </div>
           <Button className="w-full" onClick={() => fileInput.current?.click()}>
-            <FileUp size={18} /> Upload file (.md, .txt, .json)
+            <FileUp size={18} /> Enviar arquivo (.md, .txt, .json)
           </Button>
           <input
             ref={fileInput}
@@ -219,20 +219,20 @@ export default function ImportProgramPage() {
             onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
           />
           <div className="flex items-center gap-3 text-xs text-zinc-500">
-            <div className="h-px flex-1 bg-line" /> or paste <div className="h-px flex-1 bg-line" />
+            <div className="h-px flex-1 bg-line" /> ou cole <div className="h-px flex-1 bg-line" />
           </div>
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={8}
-            placeholder="Paste the AI's whole reply here…"
+            placeholder="Cole aqui a resposta inteira da IA…"
             className="w-full rounded-xl border border-line bg-bg p-3 font-mono text-[13px] outline-none focus:border-accent"
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
           />
           <Button variant="primary" className="w-full" disabled={!text.trim() || !library} onClick={() => read(text)}>
-            Read program
+            Ler programa
           </Button>
           {error && (
             <div className="flex gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
@@ -241,10 +241,10 @@ export default function ImportProgramPage() {
                 {error}
                 {hasKey && text.trim() ? (
                   <Button size="sm" className="mt-2" disabled={aiBusy} onClick={() => readWithAI(text)}>
-                    <Bot size={16} /> Let the AI read it instead
+                    <Bot size={16} /> Deixar a IA ler
                   </Button>
                 ) : (
-                  <p className="mt-2 text-xs text-red-300/70">Tip: paste this error back into the AI chat and ask it to fix the program.</p>
+                  <p className="mt-2 text-xs text-red-300/70">Dica: cole este erro no chat de IA e peça para corrigir o programa.</p>
                 )}
               </div>
             </div>
@@ -254,34 +254,34 @@ export default function ImportProgramPage() {
         <Card className="space-y-3">
           <div className="flex items-center gap-2">
             <FileSpreadsheet size={20} className="text-accent" />
-            <h2 className="text-base font-bold">Spreadsheet or other format</h2>
+            <h2 className="text-base font-bold">Planilha ou outro formato</h2>
           </div>
           <p className="text-sm text-zinc-300">
-            Got a program in Excel/Google Sheets, a coach's PDF copied as text, or your own notes? The AI reads it and converts it.
-            You review everything before saving.
+            Tem um programa no Excel/Google Planilhas, um PDF do treinador copiado como texto ou suas próprias anotações? A IA lê e converte.
+            Você revisa tudo antes de salvar.
           </p>
           <Button className="w-full" disabled={aiBusy} onClick={() => sheetInput.current?.click()}>
-            <FileSpreadsheet size={18} /> Upload spreadsheet (.xlsx, .csv)
+            <FileSpreadsheet size={18} /> Enviar planilha (.xlsx, .csv)
           </Button>
           {hasKey ? (
             <>
               <Button className="w-full" disabled={aiBusy || !text.trim()} onClick={() => readWithAI(text)}>
-                <Bot size={18} /> Let the AI read the pasted text
+                <Bot size={18} /> Deixar a IA ler o texto colado
               </Button>
               {aiBusy && (
                 <p className="flex items-center gap-2 text-sm text-accent">
-                  <Loader2 size={16} className="animate-spin" /> Reading your program… this can take up to a minute.
+                  <Loader2 size={16} className="animate-spin" /> Lendo seu programa… pode levar até um minuto.
                 </p>
               )}
-              <p className="text-xs text-zinc-500">Uses your Anthropic API key, usually a few cents per import.</p>
+              <p className="text-xs text-zinc-500">Usa sua chave da API da Anthropic, normalmente alguns centavos por importação.</p>
             </>
           ) : (
             <p className="text-xs text-zinc-500">
-              LiftLog turns the sheet into text and prepares a message for a free AI chat, which sends back a file you import above.
-              (Optional: with an API key in Settings, LiftLog can read it directly.)
+              O app transforma a planilha em texto e prepara uma mensagem para um chat de IA gratuito, que devolve um arquivo para você importar acima.
+              (Opcional: com uma chave de API em Ajustes, o app lê direto.)
             </p>
           )}
-          <p className="text-xs text-zinc-500">Google Sheets: File → Download → .xlsx or .csv.</p>
+          <p className="text-xs text-zinc-500">Google Planilhas: Arquivo → Fazer download → .xlsx ou .csv.</p>
           <input
             ref={sheetInput}
             type="file"
@@ -298,13 +298,13 @@ export default function ImportProgramPage() {
           setPrepared(null);
           setPreparedCopied(false);
         }}
-        title="Ready for an AI chat"
+        title="Pronto para um chat de IA"
       >
         <div className="space-y-3">
           <ol className="list-decimal space-y-1.5 pl-5 text-sm text-zinc-300">
-            <li>Copy the message below (it contains your spreadsheet and the format instructions).</li>
-            <li>Paste it into any AI chat (Claude, ChatGPT…).</li>
-            <li>Copy its reply and paste it into <b>Import the answer</b>.</li>
+            <li>Copie a mensagem abaixo (ela tem sua planilha e as instruções de formato).</li>
+            <li>Cole em qualquer chat de IA (Claude, ChatGPT…).</li>
+            <li>Copie a resposta e cole em <b>Importar a resposta</b>.</li>
           </ol>
           <div className="flex gap-2">
             <Button
@@ -314,11 +314,11 @@ export default function ImportProgramPage() {
                 if (prepared && (await copyText(prepared))) setPreparedCopied(true);
               }}
             >
-              {preparedCopied ? <Check size={18} /> : <ClipboardCopy size={18} />} {preparedCopied ? 'Copied!' : 'Copy message'}
+              {preparedCopied ? <Check size={18} /> : <ClipboardCopy size={18} />} {preparedCopied ? 'Copiado!' : 'Copiar mensagem'}
             </Button>
             {'share' in navigator && (
               <Button onClick={() => prepared && navigator.share({ text: prepared }).catch(() => {})}>
-                <Share2 size={18} /> Share
+                <Share2 size={18} /> Compartilhar
               </Button>
             )}
           </div>
@@ -376,33 +376,33 @@ function Review(props: {
     <>
       <PageHeader
         left={
-          <button type="button" onClick={props.onBack} className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Back">
+          <button type="button" onClick={props.onBack} className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="Voltar">
             <ArrowLeft size={20} />
           </button>
         }
-        title="Review import"
+        title="Revisar importação"
         right={
           <Button variant="primary" size="sm" disabled={props.saving} onClick={props.onSave}>
-            <Check size={16} /> Save
+            <Check size={16} /> Salvar
           </Button>
         }
       />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
         <Card className="space-y-3">
-          <Field label="Program name">
+          <Field label="Nome do programa">
             <Input value={props.name} onChange={(e) => props.setName(e.target.value)} />
           </Field>
           {file.description && <p className="text-sm text-zinc-400">{file.description}</p>}
           <div className="flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full bg-surface-2 px-2.5 py-1">{preview.program.weeks.length} weeks</span>
-            <span className="rounded-full bg-surface-2 px-2.5 py-1">{w1.days.length} days/week</span>
-            {deloads.length > 0 && <span className="rounded-full bg-sky-500/15 px-2.5 py-1 text-sky-300">Deload: week {deloads.join(', ')}</span>}
-            {file.rpeRamp ? <span className="rounded-full bg-surface-2 px-2.5 py-1">+{file.rpeRamp} RPE/week</span> : null}
+            <span className="rounded-full bg-surface-2 px-2.5 py-1">{preview.program.weeks.length} semanas</span>
+            <span className="rounded-full bg-surface-2 px-2.5 py-1">{w1.days.length} dias/semana</span>
+            {deloads.length > 0 && <span className="rounded-full bg-sky-500/15 px-2.5 py-1 text-sky-300">Deload: semana {deloads.join(', ')}</span>}
+            {file.rpeRamp ? <span className="rounded-full bg-surface-2 px-2.5 py-1">+{file.rpeRamp} RPE/semana</span> : null}
           </div>
           {props.notes.length > 0 && (
             <div className="space-y-1 rounded-xl bg-sky-500/10 p-3 text-sm text-sky-200">
               <p className="flex items-center gap-1.5 font-semibold">
-                <Info size={16} /> Notes from the AI
+                <Info size={16} /> Observações da IA
               </p>
               <ul className="list-disc space-y-0.5 pl-5">
                 {props.notes.map((n) => (
@@ -421,7 +421,7 @@ function Review(props: {
         <ExerciseMatchList rows={rows} setRows={setRows} library={library} hintFor={hintFor} />
 
         <section className="space-y-2">
-          <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">{startWeek > 0 ? `Week ${startWeek + 1} preview (starts here)` : 'Week 1 preview'}</h2>
+          <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">{startWeek > 0 ? `Prévia da semana ${startWeek + 1} (começa aqui)` : 'Prévia da semana 1'}</h2>
           {w1.days.map((d) => (
             <Card key={d.id} className="space-y-1.5">
               <h3 className="font-bold">{d.name}</h3>
@@ -438,11 +438,11 @@ function Review(props: {
               </ul>
             </Card>
           ))}
-          <p className="px-1 text-xs text-zinc-500">After saving, the program opens in the builder so you can adjust anything.</p>
+          <p className="px-1 text-xs text-zinc-500">Depois de salvar, o programa abre no editor para você ajustar o que quiser.</p>
         </section>
 
         <Button variant="primary" size="lg" className="w-full" disabled={props.saving} onClick={props.onSave}>
-          {props.saving ? <Loader2 size={20} className="animate-spin" /> : <Check size={20} />} {props.saving ? 'Saving…' : 'Save program'}
+          {props.saving ? <Loader2 size={20} className="animate-spin" /> : <Check size={20} />} {props.saving ? 'Salvando…' : 'Salvar programa'}
         </Button>
       </main>
 

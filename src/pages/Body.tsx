@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Camera, Check, Columns2, ImagePlus, Loader2, Scale, Trash2, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { WeightTrend } from '../components/charts';
-import { Button, Card, Chip, EmptyState, Field, IconButton, Input, Modal, NumberInput, PageHeader, Select, cx } from '../components/ui';
+import { Button, Card, Chip, DecimalInput, EmptyState, Field, IconButton, Input, Modal, NumberInput, PageHeader, Select, cx } from '../components/ui';
+import { fmtNum, fmtSigned, parseNum, toField } from '../lib/num';
 import { db } from '../db/db';
 import { useSettings } from '../db/hooks';
 import type { BodyweightEntry, PhotoPose, ProgressPhoto } from '../db/types';
@@ -11,14 +12,14 @@ import { resizeImage, useObjectUrl } from '../lib/images';
 import { DAY, isoDate, movingAverage, parseIsoDate } from '../lib/stats';
 
 const POSES: PhotoPose[] = ['front', 'side', 'back', 'other'];
-const POSE_LABEL: Record<PhotoPose, string> = { front: 'Front', side: 'Side', back: 'Back', other: 'Other' };
-const fmtDate = (d: string) => new Date(parseIsoDate(d)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const POSE_LABEL: Record<PhotoPose, string> = { front: 'Frente', side: 'Lado', back: 'Costas', other: 'Outra' };
+const fmtDate = (d: string) => new Date(parseIsoDate(d)).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export default function BodyPage() {
   const [tab, setTab] = useState<'weight' | 'photos'>('weight');
   return (
     <>
-      <PageHeader title="Body" />
+      <PageHeader title="Corpo" />
       <div className="sticky top-14 z-10 border-b border-line/60 bg-bg/95 backdrop-blur">
         <div className="mx-auto flex max-w-2xl gap-1 px-4 py-2">
           {(['weight', 'photos'] as const).map((t) => (
@@ -29,7 +30,7 @@ export default function BodyPage() {
               className={cx('flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold', tab === t ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-400')}
             >
               {t === 'weight' ? <Scale size={16} /> : <Camera size={16} />}
-              {t === 'weight' ? 'Bodyweight' : 'Photos'}
+              {t === 'weight' ? 'Peso' : 'Fotos'}
             </button>
           ))}
         </div>
@@ -44,8 +45,8 @@ export default function BodyPage() {
 const RANGES = [
   { key: '1m', label: '1M', days: 31 },
   { key: '3m', label: '3M', days: 92 },
-  { key: '1y', label: '1Y', days: 366 },
-  { key: 'all', label: 'All', days: Infinity },
+  { key: '1y', label: '1A', days: 366 },
+  { key: 'all', label: 'Tudo', days: Infinity },
 ] as const;
 
 function WeightTab() {
@@ -54,6 +55,8 @@ function WeightTab() {
   const [date, setDate] = useState(isoDate(Date.now()));
   const existing = entries?.find((e) => e.date === date);
   const [value, setValue] = useState<number | undefined>(undefined);
+  const [fat, setFat] = useState<string | undefined>(undefined);
+  const [note, setNote] = useState<string | undefined>(undefined);
   const [range, setRange] = useState<(typeof RANGES)[number]['key']>('3m');
 
   const series = useMemo(() => movingAverage(entries ?? []), [entries]);
@@ -65,45 +68,73 @@ function WeightTab() {
   const save = async () => {
     const w = value ?? existing?.weight;
     if (!w || w <= 0) return;
-    await db.bodyweights.put({ id: existing?.id ?? uid(), date, weight: Math.round(w * 100) / 100 });
+    const fatText = fat ?? toField(existing?.bodyFat, 1);
+    const bf = parseNum(fatText);
+    const noteText = (note ?? existing?.note ?? '').trim();
+    await db.bodyweights.put({
+      id: existing?.id ?? uid(),
+      date,
+      weight: Math.round(w * 100) / 100,
+      bodyFat: bf != null && bf > 0 && bf < 80 ? bf : undefined,
+      note: noteText || undefined,
+    });
     setValue(undefined);
+    setFat(undefined);
+    setNote(undefined);
   };
 
   return (
     <>
       <Card className="space-y-3">
         <div className="grid grid-cols-[1fr_1fr] gap-2">
-          <Field label={`Weight (${unit})`}>
+          <Field label={`Peso (${unit})`}>
             <NumberInput
               value={value ?? existing?.weight}
               onValue={setValue}
               step={0.1}
               min={0}
-              placeholder={latest ? String(latest.weight) : ''}
+              placeholder={latest ? String(latest.weight).replace('.', ',') : ''}
               className="h-12 text-xl font-bold"
               onKeyDown={(e) => e.key === 'Enter' && save()}
             />
           </Field>
-          <Field label="Date">
-            <Input type="date" value={date} max={isoDate(Date.now())} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-12" />
+          <Field label="Data">
+            <Input
+              type="date"
+              value={date}
+              max={isoDate(Date.now())}
+              onChange={(e) => {
+                if (!e.target.value) return;
+                setDate(e.target.value);
+                setFat(undefined);
+                setNote(undefined);
+              }}
+              className="h-12"
+            />
+          </Field>
+          <Field label="% gordura (opcional)">
+            <DecimalInput value={fat ?? toField(existing?.bodyFat, 1)} onText={setFat} suffix="%" />
+          </Field>
+          <Field label="Observação (opcional)">
+            <Input value={note ?? existing?.note ?? ''} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: em jejum" />
           </Field>
         </div>
         <Button variant="primary" className="w-full" onClick={save} disabled={!(value ?? existing?.weight)}>
-          <Check size={18} /> {existing ? 'Update' : 'Log weight'}
+          <Check size={18} /> {existing ? 'Atualizar' : 'Registrar peso'}
         </Button>
       </Card>
 
       {!entries?.length ? (
-        <EmptyState icon={<Scale size={48} />} title="No weigh-ins yet" body="Log your weight a few times a week (same time of day). The 7-day average smooths out daily water swings." />
+        <EmptyState icon={<Scale size={48} />} title="Nenhuma pesagem ainda" body="Registre o peso algumas vezes por semana (no mesmo horário). A média de 7 dias suaviza as oscilações de água do dia a dia. O peso não altera o seu TMB da Nutrição." />
       ) : (
         <>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <Tile label="Latest" value={latest ? `${latest.weight}` : '—'} sub={latest ? fmtDate(latest.date) : ''} />
-            <Tile label="7-day avg" value={latest ? latest.avg.toFixed(1) : '—'} sub={unit} />
+            <Tile label="Último" value={latest ? fmtNum(latest.weight, 2) : '—'} sub={latest ? fmtDate(latest.date) : ''} />
+            <Tile label="Média 7 dias" value={latest ? fmtNum(latest.avg, 1) : '—'} sub={unit} />
             <Tile
-              label="vs 4 wk ago"
-              value={latest && monthAgo ? `${latest.avg - monthAgo.avg >= 0 ? '+' : ''}${(latest.avg - monthAgo.avg).toFixed(1)}` : '—'}
-              sub={monthAgo ? `avg ${monthAgo.avg.toFixed(1)}` : 'need 4 wk'}
+              label="vs 4 sem."
+              value={latest && monthAgo ? fmtSigned(latest.avg - monthAgo.avg, 1) : '—'}
+              sub={monthAgo ? `média ${fmtNum(monthAgo.avg, 1)}` : 'precisa 4 sem.'}
             />
           </div>
 
@@ -115,26 +146,33 @@ function WeightTab() {
                 </Chip>
               ))}
             </div>
-            {shown.length ? <WeightTrend data={shown} unit={unit} /> : <p className="py-10 text-center text-sm text-muted">No weigh-ins in this range.</p>}
+            {shown.length ? <WeightTrend data={shown} unit={unit} /> : <p className="py-10 text-center text-sm text-muted">Nenhuma pesagem neste período.</p>}
           </Card>
 
           <section className="space-y-2">
-            <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Log</h2>
+            <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Histórico</h2>
             <ul className="divide-y divide-line/50 overflow-hidden rounded-2xl border border-line/60 bg-surface">
               {[...series].reverse().slice(0, 60).map((p) => (
                 <li key={p.date} className="flex items-center gap-3 px-4 py-2">
-                  <button type="button" className="flex-1 text-left text-sm" onClick={() => setDate(p.date)}>
+                  <button type="button" className="min-w-0 flex-1 text-left text-sm" onClick={() => setDate(p.date)}>
                     {fmtDate(p.date)}
+                    {(p.bodyFat != null || p.note) && (
+                      <span className="block truncate text-xs text-muted">
+                        {p.bodyFat != null && `${fmtNum(p.bodyFat, 1)}% gordura`}
+                        {p.bodyFat != null && p.note && ' · '}
+                        {p.note}
+                      </span>
+                    )}
                   </button>
                   <span className="font-semibold tabular-nums">
-                    {p.weight} {unit}
+                    {fmtNum(p.weight, 2)} {unit}
                   </span>
-                  <span className="w-16 text-right text-xs text-muted tabular-nums">avg {p.avg.toFixed(1)}</span>
+                  <span className="w-20 text-right text-xs text-muted tabular-nums">média {fmtNum(p.avg, 1)}</span>
                   <IconButton
-                    label="Delete weigh-in"
+                    label="Excluir pesagem"
                     onClick={async () => {
                       const e = (entries ?? []).find((x: BodyweightEntry) => x.date === p.date);
-                      if (e && confirm(`Delete ${p.weight} ${unit} on ${fmtDate(p.date)}?`)) await db.bodyweights.delete(e.id);
+                      if (e && confirm(`Excluir ${fmtNum(p.weight, 2)} ${unit} de ${fmtDate(p.date)}?`)) await db.bodyweights.delete(e.id);
                     }}
                   >
                     <Trash2 size={16} />
@@ -184,7 +222,7 @@ function PhotosTab() {
       .map((w) => ({ w, d: Math.abs(parseIsoDate(w.date) - t) }))
       .filter((x) => x.d <= 3 * DAY)
       .sort((a, b) => a.d - b.d)[0];
-    return near ? `${near.w.weight} ${unit}` : undefined;
+    return near ? `${fmtNum(near.w.weight, 1)} ${unit}` : undefined;
   };
 
   const toggle = (id: string) =>
@@ -195,7 +233,7 @@ function PhotosTab() {
     <>
       <div className="flex gap-2">
         <Button variant="primary" className="flex-1" onClick={() => fileRef.current?.click()}>
-          <ImagePlus size={18} /> Add photo
+          <ImagePlus size={18} /> Adicionar foto
         </Button>
         <Button
           className={cx(selecting && 'ring-2 ring-accent')}
@@ -205,7 +243,7 @@ function PhotosTab() {
             setSelected([]);
           }}
         >
-          <Columns2 size={18} /> {selecting ? 'Cancel' : 'Compare'}
+          <Columns2 size={18} /> {selecting ? 'Cancelar' : 'Comparar'}
         </Button>
       </div>
       <input
@@ -218,20 +256,20 @@ function PhotosTab() {
           e.target.value = '';
         }}
       />
-      <p className="text-xs text-zinc-500">Photos stay on this phone (resized to save space). Same spot, light and time of day makes comparisons fair.</p>
+      <p className="text-xs text-zinc-500">As fotos ficam só neste celular (reduzidas para economizar espaço). Mesmo lugar, luz e horário deixam a comparação justa.</p>
 
       {selecting && (
         <div className="sticky top-28 z-10 flex items-center gap-2 rounded-xl border border-accent/50 bg-surface p-2 text-sm">
-          <span className="flex-1 px-1">Pick 2–4 photos ({selected.length}/4)</span>
+          <span className="flex-1 px-1">Escolha 2–4 fotos ({selected.length}/4)</span>
           <Button size="sm" variant="primary" disabled={selected.length < 2} onClick={() => setComparing(true)}>
-            Compare
+            Comparar
           </Button>
         </div>
       )}
 
       <div className="flex gap-1.5">
         <Chip active={pose === 'all'} onClick={() => setPose('all')}>
-          All
+          Todas
         </Chip>
         {POSES.map((p) => (
           <Chip key={p} active={pose === p} onClick={() => setPose(p)}>
@@ -241,7 +279,7 @@ function PhotosTab() {
       </div>
 
       {photos && !photos.length && (
-        <EmptyState icon={<Camera size={48} />} title="No photos yet" body="Add a front, side and back photo every few weeks to see changes the scale can't show." />
+        <EmptyState icon={<Camera size={48} />} title="Nenhuma foto ainda" body="Tire fotos de frente, lado e costas a cada poucas semanas para ver mudanças que a balança não mostra." />
       )}
 
       {[...byDate.entries()].map(([date, ps]) => (
@@ -274,22 +312,22 @@ function PhotosTab() {
               variant="danger"
               className="w-full"
               onClick={async () => {
-                if (!confirm('Delete this photo?')) return;
+                if (!confirm('Excluir esta foto?')) return;
                 await db.photos.delete(viewing.id);
                 setViewing(null);
               }}
             >
-              <Trash2 size={18} /> Delete photo
+              <Trash2 size={18} /> Excluir foto
             </Button>
           </div>
         )}
       </Modal>
 
       {comparing && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Compare photos">
+        <div className="fixed inset-0 z-50 flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Comparar fotos">
           <div className="pt-safe flex items-center gap-2 px-3 py-2">
-            <p className="flex-1 font-bold">Compare</p>
-            <IconButton label="Close" onClick={() => setComparing(false)}>
+            <p className="flex-1 font-bold">Comparar</p>
+            <IconButton label="Fechar" onClick={() => setComparing(false)}>
               <X size={22} />
             </IconButton>
           </div>
@@ -302,7 +340,7 @@ function PhotosTab() {
                   <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-2 text-xs">
                     <p className="font-bold">{fmtDate(p.date)}</p>
                     <p className="text-zinc-300">
-                      {i === 0 ? 'Start' : `+${days} days`}
+                      {i === 0 ? 'Início' : `+${days} dias`}
                       {weightOn(p.date) && ` · ${weightOn(p.date)}`}
                     </p>
                   </figcaption>
@@ -321,8 +359,8 @@ function Thumb({ photo, selected, onClick }: { photo: ProgressPhoto; selected: n
   const url = useObjectUrl(photo.thumb ?? photo.blob);
   return (
     <button type="button" onClick={onClick} className={cx('relative aspect-[3/4] overflow-hidden rounded-lg bg-surface', selected >= 0 && 'ring-3 ring-accent')}>
-      {url && <img src={url} alt={`${photo.pose} photo ${photo.date}`} className="h-full w-full object-cover" loading="lazy" />}
-      <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 text-[10px] font-semibold uppercase">{photo.pose}</span>
+      {url && <img src={url} alt={`Foto ${POSE_LABEL[photo.pose]} ${photo.date}`} className="h-full w-full object-cover" loading="lazy" />}
+      <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 text-[10px] font-semibold uppercase">{POSE_LABEL[photo.pose]}</span>
       {selected >= 0 && (
         <span className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-black text-accent-ink">{selected + 1}</span>
       )}
@@ -333,7 +371,7 @@ function Thumb({ photo, selected, onClick }: { photo: ProgressPhoto; selected: n
 function FullPhoto({ photo, fill }: { photo: ProgressPhoto; fill?: boolean }) {
   const url = useObjectUrl(photo.blob);
   return url ? (
-    <img src={url} alt={`${photo.pose} photo ${photo.date}`} className={fill ? 'h-full w-full object-contain' : 'max-h-[65dvh] w-full rounded-lg object-contain'} />
+    <img src={url} alt={`Foto ${POSE_LABEL[photo.pose]} ${photo.date}`} className={fill ? 'h-full w-full object-contain' : 'max-h-[65dvh] w-full rounded-lg object-contain'} />
   ) : null;
 }
 
@@ -355,7 +393,7 @@ function AddPhotoModal({ file, onClose }: { file: File | null; onClose: () => vo
       setNote('');
       onClose();
     } catch (e) {
-      setError(`Couldn't read that image (${(e as Error).message}). Try a JPEG or PNG.`);
+      setError(`Não consegui ler essa imagem (${(e as Error).message}). Tente um JPEG ou PNG.`);
     } finally {
       setBusy(false);
     }
@@ -365,17 +403,17 @@ function AddPhotoModal({ file, onClose }: { file: File | null; onClose: () => vo
     <Modal
       open={!!file}
       onClose={onClose}
-      title="Add progress photo"
+      title="Adicionar foto de progresso"
       footer={
         <Button variant="primary" className="flex-1" disabled={busy} onClick={save}>
-          {busy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Save
+          {busy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Salvar
         </Button>
       }
     >
       <div className="space-y-3">
-        {preview && <img src={preview} alt="Preview" className="mx-auto max-h-64 rounded-lg object-contain" />}
+        {preview && <img src={preview} alt="Prévia" className="mx-auto max-h-64 rounded-lg object-contain" />}
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Date">
+          <Field label="Data">
             <Input type="date" value={date} max={isoDate(Date.now())} onChange={(e) => e.target.value && setDate(e.target.value)} />
           </Field>
           <Field label="Pose">
@@ -388,8 +426,8 @@ function AddPhotoModal({ file, onClose }: { file: File | null; onClose: () => vo
             </Select>
           </Field>
         </div>
-        <Field label="Note (optional)">
-          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. end of cut, morning, fasted" />
+        <Field label="Observação (opcional)">
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: fim do cutting, manhã, em jejum" />
         </Field>
         {error && <p className="text-sm text-danger">{error}</p>}
       </div>

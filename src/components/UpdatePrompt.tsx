@@ -20,10 +20,10 @@ export function UpdatePrompt() {
   if (!needRefresh && !offlineReady) return null;
   return (
     <div className="fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-line bg-surface p-3 shadow-xl">
-      <p className="flex-1 text-sm">{needRefresh ? 'A new version is available.' : 'Ready to work offline.'}</p>
+      <p className="flex-1 text-sm">{needRefresh ? 'Há uma nova versão disponível.' : 'Pronto para funcionar offline.'}</p>
       {needRefresh && (
         <Button size="sm" variant="primary" onClick={() => updateServiceWorker(true)}>
-          Update
+          Atualizar
         </Button>
       )}
       <Button
@@ -33,7 +33,7 @@ export function UpdatePrompt() {
           setOfflineReady(false);
         }}
       >
-        Dismiss
+        Fechar
       </Button>
     </div>
   );

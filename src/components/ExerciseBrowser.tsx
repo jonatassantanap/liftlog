@@ -3,7 +3,7 @@ import { Plus, Search } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { db } from '../db/db';
 import { EQUIPMENT, MUSCLE_GROUPS, type Equipment, type Exercise, type MuscleGroup } from '../db/types';
-import { EQUIPMENT_LABEL, MUSCLE_LABEL } from '../lib/labels';
+import { EQUIPMENT_PT, MUSCLE_LABEL } from '../lib/labels';
 import { ExerciseFormModal } from './ExerciseForm';
 import { Button, Chip, Input, Modal, Select } from './ui';
 
@@ -62,11 +62,11 @@ export function ExerciseBrowser({
     <div className="space-y-3">
       <div className="relative">
         <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search exercises" className="pl-10" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar exercícios" className="pl-10" />
       </div>
       <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         <Chip active={muscle === 'all'} onClick={() => setMuscle('all')}>
-          All
+          Todos
         </Chip>
         {MUSCLE_GROUPS.map((m) => (
           <Chip key={m} active={muscle === m} onClick={() => setMuscle(m)}>
@@ -76,18 +76,18 @@ export function ExerciseBrowser({
       </div>
       <div className="flex gap-2">
         <Select value={equipment} onChange={(e) => setEquipment(e.target.value as Equipment | 'all')} className="h-9 flex-1 text-sm">
-          <option value="all">All equipment</option>
+          <option value="all">Todos os equipamentos</option>
           {EQUIPMENT.map((eq) => (
             <option key={eq} value={eq}>
-              {EQUIPMENT_LABEL[eq]}
+              {EQUIPMENT_PT[eq]}
             </option>
           ))}
         </Select>
         <Chip active={customOnly} onClick={() => setCustomOnly((v) => !v)} className="h-9">
-          Custom
+          Meus
         </Chip>
         <Button size="sm" className="h-9" onClick={() => setCreating(true)}>
-          <Plus size={16} /> New
+          <Plus size={16} /> Novo
         </Button>
       </div>
 
@@ -97,10 +97,10 @@ export function ExerciseBrowser({
             <button type="button" onClick={() => onSelect(e)} className="min-w-0 flex-1 px-4 py-3 text-left hover:bg-surface-2">
               <div className="flex items-center gap-2">
                 <span className={`truncate font-medium ${e.archived ? 'text-zinc-500 line-through' : ''}`}>{e.name}</span>
-                {e.isCustom && <span className="rounded bg-accent/15 px-1.5 text-[10px] font-bold uppercase text-accent">Custom</span>}
+                {e.isCustom && <span className="rounded bg-accent/15 px-1.5 text-[10px] font-bold uppercase text-accent">Meu</span>}
               </div>
               <div className="truncate text-xs text-muted">
-                {EQUIPMENT_LABEL[e.equipment]} · {e.primaryMuscles.map((m) => MUSCLE_LABEL[m]).join(', ')}
+                {EQUIPMENT_PT[e.equipment]} · {e.primaryMuscles.map((m) => MUSCLE_LABEL[m]).join(', ')}
                 {e.secondaryMuscles.length > 0 && (
                   <span className="text-zinc-500"> + {e.secondaryMuscles.map((m) => MUSCLE_LABEL[m]).join(', ')}</span>
                 )}
@@ -109,7 +109,7 @@ export function ExerciseBrowser({
             {renderRight?.(e)}
           </li>
         ))}
-        {all && filtered.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted">No exercises match.</li>}
+        {all && filtered.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted">Nenhum exercício encontrado.</li>}
       </ul>
 
       <ExerciseFormModal open={creating} onClose={() => setCreating(false)} onSaved={selectOnCreate ? onSelect : undefined} />
@@ -121,7 +121,7 @@ export function ExercisePickerModal({
   open,
   onClose,
   onPick,
-  title = 'Add exercise',
+  title = 'Adicionar exercício',
 }: {
   open: boolean;
   onClose: () => void;

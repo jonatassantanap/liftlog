@@ -14,7 +14,7 @@ export interface Wrapped extends PeriodSummary {
   months: number[];
 }
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
 function mode<T>(xs: T[]): T | undefined {
   const c = new Map<T, number>();
@@ -58,7 +58,7 @@ export function computeWrapped(year: number, workouts: Workout[], logs: SetLog[]
     .slice(0, 3);
 
   const hours = ws.map((w) => new Date(w.startedAt).getHours());
-  const favHour = mode(hours.map((h) => (h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening')));
+  const favHour = mode(hours.map((h) => (h < 12 ? 'manhã' : h < 17 ? 'tarde' : 'noite')));
   const months = Array.from({ length: 12 }, (_, m) => ws.filter((w) => new Date(w.startedAt).getMonth() === m).length);
   const activeWeeks = new Set(ws.map((w) => Math.floor((w.startedAt - from) / (7 * 864e5)))).size;
 
@@ -81,14 +81,14 @@ export function computeWrapped(year: number, workouts: Workout[], logs: SetLog[]
 export function tonnageComparison(total: number, unit: 'kg' | 'lb'): string | undefined {
   const kg = unit === 'kg' ? total : total * 0.4536;
   const things: Array<[number, string, string]> = [
-    [150_000, 'blue whale', 'blue whales'],
-    [6_000, 'African elephant', 'African elephants'],
-    [1_500, 'car', 'cars'],
-    [500, 'grand piano', 'grand pianos'],
+    [150_000, 'baleia-azul', 'baleias-azuis'],
+    [6_000, 'elefante africano', 'elefantes africanos'],
+    [1_500, 'carro', 'carros'],
+    [500, 'piano de cauda', 'pianos de cauda'],
   ];
   for (const [w, one, many] of things) {
     const n = kg / w;
-    if (n >= 1) return `That's about ${n >= 10 ? Math.round(n) : n.toFixed(1).replace(/\.0$/, '')} ${n < 1.05 ? one : many}.`;
+    if (n >= 1) return `Isso equivale a uns ${n >= 10 ? Math.round(n) : n.toFixed(1).replace(/\.0$/, '').replace('.', ',')} ${n < 1.05 ? one : many}.`;
   }
   return undefined;
 }

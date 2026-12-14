@@ -10,4 +10,4 @@ export function withTimeout<T>(p: Promise<T>, ms: number, message: string): Prom
 }
 
 export const BUSY_STORAGE_MSG =
-  "LiftLog's storage seems busy. This usually means LiftLog is also open in another window or browser tab. Close every LiftLog window (including in your recent apps), reopen it, and try again.";
+  'O armazenamento do app parece ocupado. Normalmente isso acontece quando o app está aberto em outra janela ou aba. Feche todas as janelas do app (inclusive nos apps recentes), abra de novo e tente outra vez.';

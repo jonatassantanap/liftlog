@@ -126,7 +126,7 @@ describe('any CSV via an AI-written mapping', () => {
     expect(t).toContain('- Back Squat (Barbell)');
   });
   it('explains a wrong column', () => {
-    expect(() => applyMapping(parseCsv(CSV), { columns: { date: 'Date', exercise: 'Exercício', reps: 'Reps' } }, 'kg')).toThrow(/"Date" not found/);
+    expect(() => applyMapping(parseCsv(CSV), { columns: { date: 'Date', exercise: 'Exercício', reps: 'Reps' } }, 'kg')).toThrow(/"Date" não encontrada/);
   });
 });
 

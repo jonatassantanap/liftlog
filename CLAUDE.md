@@ -1,6 +1,6 @@
-# LiftLog: notes for future sessions
+# HealthLog (formerly LiftLog): notes for future sessions
 
-A personal, single-user, offline-first strength & hypertrophy tracker (PWA). The owner is not a developer: explain things in plain language, give them links and tap-by-tap steps, and verify changes yourself before saying they work.
+A personal, single-user, offline-first training, nutrition and body tracker (PWA). Shown to the user as **HealthLog**; the repo, URL, IndexedDB name (`liftlog`), backup format id and Drive folder ("LiftLog Backups") keep the old name on purpose (existing installs and backups must keep working). The owner is not a developer: explain things in plain language, give them links and tap-by-tap steps, and verify changes yourself before saying they work.
 
 **Live app:** https://jonatassantanap.github.io/liftlog/ · every push to `main` deploys via `.github/workflows/deploy.yml` (tests → build → GitHub Pages). Check a deploy with `gh run list -R jonatassantanap/liftlog --limit 1`.
 
@@ -21,6 +21,9 @@ Commits: author `jonatassantanap <jonatassantanap@users.noreply.github.com>` (ne
 
 ## Owner's product decisions (don't silently change)
 
+- **UI language: Brazilian Portuguese everywhere** (`<html lang="pt-BR">`, dates/numbers via `'pt-BR'`). Kept in English on purpose: exercise library names, `EQUIPMENT_LABEL` (used in AI prompts/program export; the UI uses `EQUIPMENT_PT`), AI prompt texts, `docs/*.md`, file-format ids. Numeric inputs accept a decimal comma (`NumberInput`/`DecimalInput` are text fields parsed with `lib/num.ts` `parseNum`).
+- **Nutrition tab** (`/nutrition`, tabs `?aba=dia|alimentos|gasto`): food diary (P/C/G/Álcool, kcal auto = 4/4/9/7 with optional override), custom foods (favorites, search), exercise kcal entries (`burns`; finished workouts are offered as a one-tap entry, linked by `workoutId`). Daily expenditure = **manual BMR** (sovereign: never overwritten silently; ±1/5/10 buttons; Mifflin-St Jeor is only a suggestion applied after confirm) + activity (level factor or custom factor/kcal, toggle) + **dynamic TEF** (default 25/8/2/15 % of each macro's kcal, editable, toggle) + burns. Bodyweight stays in Corpo (now with optional % fat and note) and never changes the BMR; it only feeds the Mifflin suggestion.
+
 - **Units:** kg default. Weights are stored in the unit chosen in Settings; switching units converts stored data.
 - **Progression is a suggestion, not autofill.** Suggested weight/reps appear as grey placeholders; tapping ✓ on an empty set uses them; "Use" fills a whole exercise.
 - **Warm-ups:** Wendler 5/3/1 (40/50/60% of training max × 5/5/3), added automatically **only to barbell-type compound lifts**. Training max = saved on the exercise, else 90% of best e1RM (120 days), else from today's working set. Warm-ups round down.
@@ -34,8 +37,9 @@ Commits: author `jonatassantanap <jonatassantanap@users.noreply.github.com>` (ne
 
 Vite + React 19 + TypeScript (strict), Tailwind v4 (`@theme` tokens in `src/index.css`, dark only), lucide icons, Dexie (IndexedDB), vite-plugin-pwa (generateSW, `registerType: 'prompt'` + update banner), Recharts (lazy-loaded pages), Zod, `@anthropic-ai/sdk` (lazy), `read-excel-file`.
 
-- `src/db/types.ts`: the whole schema (all tables). `src/db/db.ts`: Dexie versions + migrations (v2: 5/3/1 default template; v3: AI model default). **Add a new `version(n)` for any data migration**; there's a migration test.
-- `src/lib/`: pure logic, unit-tested: `program.ts` (week/slot ops), `progression.ts`, `warmup.ts`, `plates.ts`, `e1rm.ts`, `stats.ts` (PR detection, recaps, streaks, moving average), `wrapped.ts`, `workout.ts` (start/finish/swap/sets; `completeSet` computes e1RM + PR flags), `programFormat.ts` / `programExport.ts` (program file format), `historyImport.ts` / `historyStore.ts` (history import, PR recompute, undo, CSV export), `exerciseMatch.ts` (name → library matching), `ai.ts` (Claude structured outputs).
+- `src/db/types.ts`: the whole schema (all tables). `src/db/db.ts`: Dexie versions + migrations (v2: 5/3/1 default template; v3: AI model default; v4: nutrition tables `foods`/`foodEntries`/`burns` + `settings.nutrition`). **Add a new `version(n)` for any data migration**; there's a migration test.
+- `src/lib/`: pure logic, unit-tested: `program.ts` (week/slot ops), `progression.ts`, `warmup.ts`, `plates.ts`, `e1rm.ts`, `stats.ts` (PR detection, recaps, streaks, moving average), `wrapped.ts`, `workout.ts` (start/finish/swap/sets; `completeSet` computes e1RM + PR flags), `programFormat.ts` / `programExport.ts` (program file format), `historyImport.ts` / `historyStore.ts` (history import, PR recompute, undo, CSV export), `exerciseMatch.ts` (name → library matching), `ai.ts` (Claude structured outputs), `nutrition.ts` (macro kcal, TEF, activity, Mifflin, `daySummary`), `num.ts` (pt-BR number parse/format).
+- Nutrition UI: `pages/Nutrition.tsx`, `components/nutrition/` (forms, `MacroBreakdown` with dataviz-validated macro colours, dates), `db/nutritionStore.ts` (`useNutrition`, `updateNutrition`, `useDay`). Backups include the nutrition tables; older backups without them still import.
 - Identity across weeks: `dayKey` / `slotKey` are shared by "the same day/exercise slot" in every week; that's what forward edits, "swap for remaining weeks" and progression rely on.
 - `SetLog` is one flat row per set, indexed `[exerciseId+completedAt]`; only completed sets carry `completedAt` (so they're the only ones in that index).
 

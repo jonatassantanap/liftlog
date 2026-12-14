@@ -41,7 +41,7 @@ export function suggestNext(opts: {
   if (opts.bestE1rm && target.some((s) => s.percent1RM != null)) {
     return {
       kind: 'percent',
-      reason: `Based on e1RM ${roundTo(opts.bestE1rm, 0.5)}`,
+      reason: `Baseado no 1RM estimado de ${String(roundTo(opts.bestE1rm, 0.5)).replace('.', ',')}`,
       sets: target.map((s) => ({
         weight: s.percent1RM != null ? floorTo((opts.bestE1rm! * s.percent1RM) / 100, step) : undefined,
         reps: s.repMax,
@@ -50,7 +50,7 @@ export function suggestNext(opts: {
   }
 
   if (!prev.length) {
-    return { kind: 'none', reason: 'No previous session — pick a starting weight', sets: target.map((s) => ({ reps: s.repMax })) };
+    return { kind: 'none', reason: 'Sem sessão anterior: escolha uma carga inicial', sets: target.map((s) => ({ reps: s.repMax })) };
   }
 
   const prevFor = (i: number) => prev[Math.min(i, prev.length - 1)];
@@ -65,13 +65,13 @@ export function suggestNext(opts: {
       if (allTop) {
         return {
           kind: 'increase',
-          reason: `Hit the top of the range on every set → +${rule.weightIncrement}`,
+          reason: `Bateu o topo da faixa em todas as séries → +${String(rule.weightIncrement).replace('.', ',')}`,
           sets: target.map((t, i) => ({ weight: roundTo(prevFor(i).weight + rule.weightIncrement, step || rule.weightIncrement), reps: t.repMin })),
         };
       }
       return {
         kind: 'reps',
-        reason: 'Same weight — beat last time by a rep',
+        reason: 'Mesma carga: faça 1 rep a mais que da última vez',
         sets: target.map((t, i) => {
           const p = prevFor(i);
           return { weight: p.weight, reps: Math.min(t.repMax, Math.max(t.repMin, p.reps + 1)) };
@@ -84,11 +84,11 @@ export function suggestNext(opts: {
       if (allHit) {
         return {
           kind: 'increase',
-          reason: `All sets completed → +${rule.weightIncrement}`,
+          reason: `Todas as séries completas → +${String(rule.weightIncrement).replace('.', ',')}`,
           sets: target.map((t, i) => ({ weight: roundTo(prevFor(i).weight + rule.weightIncrement, step || rule.weightIncrement), reps: t.repMax })),
         };
       }
-      return { kind: 'hold', reason: 'Missed reps last time — repeat the weight', sets: target.map((t, i) => ({ weight: prevFor(i).weight, reps: t.repMax })) };
+      return { kind: 'hold', reason: 'Faltaram reps da última vez: repita a carga', sets: target.map((t, i) => ({ weight: prevFor(i).weight, reps: t.repMax })) };
     }
 
     case 'rpe': {
@@ -107,12 +107,12 @@ export function suggestNext(opts: {
       });
       return {
         kind: dir > 0 ? 'increase' : dir < 0 ? 'decrease' : 'hold',
-        reason: dir > 0 ? 'Last session felt easier than target → heavier' : dir < 0 ? 'Last session was harder than target → lighter' : 'On target RPE → hold',
+        reason: dir > 0 ? 'Última sessão mais fácil que o alvo → mais carga' : dir < 0 ? 'Última sessão mais difícil que o alvo → menos carga' : 'RPE no alvo → mantenha',
         sets,
       };
     }
 
     default:
-      return { kind: 'hold', reason: `Last time: top set ${topWeight}`, sets: target.map((t, i) => ({ weight: prevFor(i).weight, reps: t.repMax })) };
+      return { kind: 'hold', reason: `Da última vez: série mais pesada ${String(topWeight).replace('.', ',')}`, sets: target.map((t, i) => ({ weight: prevFor(i).weight, reps: t.repMax })) };
   }
 }

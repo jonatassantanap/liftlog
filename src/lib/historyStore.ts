@@ -39,7 +39,7 @@ export async function importHistory(
   opts: { skipDaysWithWorkouts?: boolean; onProgress?: (msg: string) => void } = {},
 ): Promise<ImportResult> {
   const progress = opts.onProgress ?? (() => {});
-  progress('Checking for workouts already in LiftLog…');
+  progress('Verificando treinos que já estão no app…');
   const settings = await getSettings();
   const importId = uid();
   const existing = await db.workouts.toArray();
@@ -94,7 +94,7 @@ export async function importHistory(
     });
   }
 
-  progress(`Saving ${workouts.length} workouts (${logs.length} sets)…`);
+  progress(`Salvando ${workouts.length} treinos (${logs.length} séries)…`);
   await db.transaction('rw', db.workouts, db.setLogs, db.exercises, async () => {
     const used = new Set(logs.map((l) => l.exerciseId));
     const toCreate = newExercises.filter((e) => used.has(e.id));
@@ -103,7 +103,7 @@ export async function importHistory(
     await db.setLogs.bulkAdd(logs);
   });
   await recomputePRs([...new Set(logs.map((l) => l.exerciseId))], settings, (done, total) =>
-    progress(`Updating personal records (${done}/${total} exercises)…`),
+    progress(`Atualizando recordes (${done}/${total} exercícios)…`),
   );
   return {
     importId,
@@ -177,7 +177,7 @@ export async function listImports(): Promise<ImportBatch[]> {
   for (const w of ws) by.set(w.importId!, [...(by.get(w.importId!) ?? []), w]);
   return [...by.entries()].map(([importId, list]) => ({
     importId,
-    label: list[0].importLabel ?? 'Imported history',
+    label: list[0].importLabel ?? 'Histórico importado',
     workouts: list.length,
     from: Math.min(...list.map((w) => w.startedAt)),
     to: Math.max(...list.map((w) => w.startedAt)),

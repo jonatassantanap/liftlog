@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { parseNum } from '../lib/num';
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
 export { cx };
@@ -68,14 +69,34 @@ export function NumberInput({
   value: number | undefined;
   onValue: (v: number | undefined) => void;
 }) {
+  // Text field + local draft so a Brazilian keyboard's decimal comma works ("80,6", and "80," while typing).
+  const show = (v: number | undefined) => (v == null || !Number.isFinite(v) ? '' : String(v).replace('.', ','));
+  const [text, setText] = useState(() => show(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setText(show(value));
+  }, [value, focused]);
   return (
     <input
-      type="number"
+      type="text"
       inputMode="decimal"
-      value={value ?? ''}
-      onChange={(e) => onValue(e.target.value === '' ? undefined : Number(e.target.value))}
-      onFocus={(e) => e.target.select()}
+      autoComplete="off"
+      value={text}
+      onChange={(e) => {
+        const raw = e.target.value.replace(/[^\d.,-]/g, '');
+        setText(raw);
+        onValue(raw.trim() === '' ? undefined : parseNum(raw));
+      }}
       {...props}
+      onFocus={(e) => {
+        setFocused(true);
+        e.target.select();
+        props.onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        props.onBlur?.(e);
+      }}
       className={cx(
         'h-10 w-full rounded-lg border border-line bg-bg px-2 text-center text-[15px] text-zinc-100 outline-none focus:border-accent',
         className,
@@ -187,7 +208,7 @@ export function Modal({
       <div className="pb-safe relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl border border-line bg-surface sm:rounded-3xl">
         <div className="flex items-center gap-2 border-b border-line/60 px-4 py-3">
           <h2 className="flex-1 truncate text-lg font-bold">{title}</h2>
-          <IconButton label="Close" onClick={onClose}>
+          <IconButton label="Fechar" onClick={onClose}>
             <X size={20} />
           </IconButton>
         </div>
@@ -205,6 +226,82 @@ export function EmptyState({ icon, title, body, action }: { icon: ReactNode; tit
       <p className="text-lg font-semibold">{title}</p>
       {body && <p className="max-w-xs text-sm text-muted">{body}</p>}
       {action}
+    </div>
+  );
+}
+
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card className="space-y-3">
+      <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-300">{title}</h2>
+      {children}
+    </Card>
+  );
+}
+
+export function Segmented({
+  value,
+  options,
+  labels,
+  onChange,
+}: {
+  value: string;
+  options: string[];
+  labels?: string[];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="flex h-11 rounded-xl bg-bg p-1">
+      {options.map((o, i) => (
+        <button
+          key={o}
+          type="button"
+          onClick={() => onChange(o)}
+          className={cx('flex-1 rounded-lg text-sm font-bold', value === o ? 'bg-accent text-accent-ink' : 'text-zinc-400')}
+        >
+          {labels?.[i] ?? o}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 accent-lime-400" />
+      {label}
+    </label>
+  );
+}
+
+/**
+ * Decimal text input: accepts "62,5" or "62.5" (iOS pt-BR keyboards type a comma,
+ * which a type="number" input rejects). The caller keeps the text and parses it.
+ */
+export function DecimalInput({
+  value,
+  onText,
+  suffix,
+  className,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: string; onText: (v: string) => void; suffix?: string }) {
+  return (
+    <div className={cx('relative', className)}>
+      <input
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        value={value}
+        onChange={(e) => onText(e.target.value.replace(/[^\d.,-]/g, ''))}
+        onFocus={(e) => e.target.select()}
+        {...props}
+        className={cx(
+          'h-11 w-full rounded-xl border border-line bg-bg px-3 text-[16px] tabular-nums text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-accent',
+          suffix && 'pr-12',
+        )}
+      />
+      {suffix && <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">{suffix}</span>}
     </div>
   );
 }

@@ -31,7 +31,26 @@ describe('backup', () => {
     expect((await db.settings.get('app'))?.ai.apiKey).toBe('secret');
   });
 
+  it('round-trips nutrition data and still accepts backups made before nutrition existed', async () => {
+    await db.foods.add({ id: 'f', name: 'Cerveja', portion: '350 ml', protein: 1.5, carbs: 12, fat: 0, alcohol: 14, favorite: 1, usedCount: 0, createdAt: 1 });
+    await db.foodEntries.add({ id: 'e', date: '2026-12-14', name: 'Cerveja', protein: 3, carbs: 24, fat: 0, alcohol: 28, quantity: 2, perServing: null, portion: '350 ml', createdAt: 1 });
+    await db.burns.add({ id: 'b', date: '2026-12-14', name: 'Corrida', kcal: 300, createdAt: 1 });
+    const data = JSON.parse(JSON.stringify(await exportBackup()));
+    await Promise.all([db.foods.clear(), db.foodEntries.clear(), db.burns.clear()]);
+    const { counts } = await importBackup(data);
+    expect([counts.foods, counts.foodEntries, counts.burns]).toEqual([1, 1, 1]);
+    expect((await db.foodEntries.get('e'))!.quantity).toBe(2);
+
+    const old = { ...data, tables: { ...data.tables } };
+    delete old.tables.foods;
+    delete old.tables.foodEntries;
+    delete old.tables.burns;
+    await importBackup(old);
+    expect(await db.foodEntries.count()).toBe(0);
+    expect(await db.programs.count()).toBe(0);
+  });
+
   it('rejects invalid files', () => {
-    expect(() => parseBackup({ hello: 'world' })).toThrow(/Not a valid LiftLog backup/);
+    expect(() => parseBackup({ hello: 'world' })).toThrow(/Não é um backup válido/);
   });
 });

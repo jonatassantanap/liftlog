@@ -102,15 +102,15 @@ export function handleAuthRedirect(): { intent?: DriveIntent; error?: string; re
 
 async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
   const token = validToken();
-  if (!token) throw new DriveError('Not signed in to Google Drive.');
+  if (!token) throw new DriveError('Não conectado ao Google Drive.');
   const res = await fetch(url, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` } });
   if (res.status === 401) {
     store.del(TOKEN_KEY);
-    throw new DriveError('Google sign-in expired. Tap the backup button again.');
+    throw new DriveError('O login do Google expirou. Toque no botão de backup de novo.');
   }
   if (!res.ok) {
     const body = await res.text().catch(() => '');
-    throw new DriveError(`Google Drive error ${res.status}${body ? `: ${body.slice(0, 200)}` : ''}`);
+    throw new DriveError(`Erro do Google Drive ${res.status}${body ? `: ${body.slice(0, 200)}` : ''}`);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
@@ -160,9 +160,9 @@ async function prune(parent: string) {
 
 /** Back up to Drive now (needs a valid token). Photos are left out to stay small. */
 export async function backupToDrive(): Promise<string> {
-  if (!navigator.onLine) throw new DriveError("You're offline. The backup will be offered again later.");
+  if (!navigator.onLine) throw new DriveError('Você está sem internet. O backup será oferecido de novo mais tarde.');
   const file = await backupFile({ includePhotos: false });
-  if (file.size > 5 * 1024 * 1024) throw new DriveError('Backup is larger than 5 MB; use the share-sheet backup instead.');
+  if (file.size > 5 * 1024 * 1024) throw new DriveError('O backup tem mais de 5 MB; use o backup pelo compartilhamento.');
   const parent = await folderId();
   const res = await upload(file, parent);
   prune(parent).catch(() => {});

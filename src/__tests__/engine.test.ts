@@ -33,8 +33,8 @@ describe('e1rm', () => {
     expect(weightForReps(e1rm(100, 5), 5)).toBeCloseTo(100);
   });
   it('rir labels', () => {
-    expect(rirLabel(8)).toBe('2 reps left');
-    expect(rirLabel(10)).toMatch(/Failure/);
+    expect(rirLabel(8)).toBe('sobram 2 reps');
+    expect(rirLabel(10)).toMatch(/Falha/);
   });
 });
 

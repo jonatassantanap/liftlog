@@ -11,7 +11,7 @@ export async function resizeImage(file: Blob, maxSide: number, quality = 0.85): 
   canvas.height = h;
   canvas.getContext('2d')!.drawImage(bmp, 0, 0, w, h);
   bmp.close();
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not process image'))), 'image/jpeg', quality));
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Não foi possível processar a imagem'))), 'image/jpeg', quality));
 }
 
 /** Object URL for a Blob, revoked automatically. */
