@@ -1,21 +1,22 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Apple, ChevronLeft, ChevronRight, Dumbbell, Flame, Minus, Pencil, Plus, RotateCcw, Search, Settings2, Star, Trash2, Utensils } from 'lucide-react';
+import { Apple, ChevronLeft, ChevronRight, Dumbbell, Flame, Minus, Pencil, Plus, RotateCcw, Search, Settings2, Star, Target, Trash2, Utensils } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { MacroBreakdown, Swatch } from '../components/nutrition/MacroBreakdown';
 import { BurnModal, EntryModal, FoodModal, FoodPicker, MacroLine, filterFoods, sortFoods } from '../components/nutrition/forms';
 import { addDays, dayRange, fmtDay, relativeDay } from '../components/nutrition/dates';
 import { toast } from '../components/Toast';
-import { Button, Card, Chip, DecimalInput, Field, IconButton, Input, PageHeader, Section, Segmented, Toggle, cx } from '../components/ui';
+import { Button, Card, Chip, DecimalInput, Field, IconButton, Input, Modal, PageHeader, Section, Segmented, Toggle, cx } from '../components/ui';
 import { db } from '../db/db';
 import { useSettings } from '../db/hooks';
-import { updateNutrition, useDay, useNutrition } from '../db/nutritionStore';
+import { updateNutrition, useDay, useNutrition, useRecentAverage } from '../db/nutritionStore';
 import type { BurnEntry, Food, FoodEntry, NutritionSettings } from '../db/types';
 import { uid } from '../lib/id';
 import {
   ACTIVITY_LEVELS,
   DEFAULT_TEF,
   KCAL_PER_G,
+  KCAL_PER_KG,
   LB_PER_KG,
   MACRO_KEYS,
   MACRO_LABEL,
@@ -25,7 +26,11 @@ import {
   balanceWord,
   fmtBalance,
   entryKcal,
+  goalBalance,
+  goalIntake,
   macroKcal,
+  weeklyKg,
+  type DaySummary,
   mifflinStJeor,
   type MacroKey,
 } from '../lib/nutrition';
@@ -158,6 +163,8 @@ function DayTab({ date, setDate, goGasto }: { date: string; setDate: (d: string)
         <Stat label="Gasto total" value={fmtNum(s.expenditure)} sub="kcal" />
         <Stat label="Balanço" value={fmtBalance(s.balance)} sub={balanceWord(s.balance)} accent={deficit} />
       </div>
+
+      <GoalCard n={n} s={s} date={date} />
 
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
@@ -623,5 +630,159 @@ function TefSection() {
         Os registros de peso ficam na aba <Link to="/body" className="text-accent underline">Corpo</Link> e não alteram o TMB.
       </p>
     </Section>
+  );
+}
+
+// ---------------------------------------------------------------- daily goal
+
+/** "≈ 0,45 kg/semana de perda" for an average daily balance. */
+function fmtPace(dailyBalance: number): string {
+  const kg = weeklyKg(dailyBalance);
+  if (Math.abs(kg) < 0.005) return 'peso estável';
+  return `≈ ${fmtNum(Math.abs(kg), 2)} kg/semana de ${kg < 0 ? 'perda' : 'ganho'}`;
+}
+
+function GoalCard({ n, s, date }: { n: NutritionSettings; s: DaySummary; date: string }) {
+  const [editing, setEditing] = useState(false);
+  const recent = useRecentAverage(date);
+  const g = n.goal;
+  const target = goalIntake(n, s);
+  const left = target - s.intake.kcal;
+  const pct = target > 0 ? Math.min(100, (s.intake.kcal / target) * 100) : 100;
+  const word = g.mode === 'deficit' ? 'Déficit' : 'Superávit';
+
+  return (
+    <>
+      {!g.enabled ? (
+        <Card className="space-y-2">
+          <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-zinc-300">
+            <Target size={16} /> Meta diária
+          </h2>
+          <p className="text-sm text-muted">
+            Defina quantas kcal por dia você quer ficar abaixo (ou acima) do seu gasto. É essa meta que define a velocidade de perda (ou ganho) de peso.
+          </p>
+          <Button variant="primary" className="w-full" onClick={() => setEditing(true)}>
+            <Target size={18} /> Definir meta de déficit
+          </Button>
+        </Card>
+      ) : (
+        <Card className="space-y-3">
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-zinc-300">
+                <Target size={16} /> Meta: {word.toLowerCase()} de {fmtNum(g.kcal)} kcal/dia
+              </h2>
+              <p className="text-xs text-muted">
+                {fmtPace(goalBalance(g))} · ≈ {fmtNum(Math.abs((goalBalance(g) * 30) / KCAL_PER_KG), 1)} kg/mês
+              </p>
+            </div>
+            <IconButton label="Editar meta" onClick={() => setEditing(true)}>
+              <Pencil size={18} />
+            </IconButton>
+          </div>
+
+          <div>
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <span className="text-sm">
+                Para bater a meta, coma até <b className="tabular-nums">≈ {fmtNum(target)} kcal</b>
+              </span>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Consumido em relação à meta">
+              <div className={cx('h-full rounded-full', left >= 0 ? 'bg-accent' : 'bg-orange-500')} style={{ width: `${pct}%` }} />
+            </div>
+            <p className={cx('mt-1 text-sm font-semibold tabular-nums', left >= 0 ? 'text-accent' : 'text-orange-400')}>
+              {Math.round(left) >= 0 ? `Ainda cabem ${fmtNum(left)} kcal hoje` : `Passou ${fmtNum(-left)} kcal da meta`}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-bg p-3 text-xs text-muted">
+            {recent === undefined ? (
+              '…'
+            ) : recent ? (
+              <>
+                <b className="text-zinc-200">Seu ritmo real</b> (média dos 7 dias anteriores, {recent.days} {recent.days === 1 ? 'dia' : 'dias'} com refeições lançadas):{' '}
+                {balanceWord(recent.balance)} de {fmtNum(Math.abs(recent.balance))} kcal/dia → <b className="text-zinc-200">{fmtPace(recent.balance)}</b>.
+              </>
+            ) : (
+              'Lance as refeições por alguns dias para ver aqui o seu ritmo real (média dos últimos 7 dias).'
+            )}
+          </div>
+        </Card>
+      )}
+      <GoalModal open={editing} onClose={() => setEditing(false)} n={n} maintenance={goalIntake({ ...n, goal: { ...g, kcal: 0 } }, s)} />
+    </>
+  );
+}
+
+function GoalModal({ open, onClose, n, maintenance }: { open: boolean; onClose: () => void; n: NutritionSettings; maintenance: number }) {
+  const [mode, setMode] = useState(n.goal.mode);
+  const [text, setText] = useState(String(n.goal.kcal));
+  useEffect(() => {
+    if (open) {
+      setMode(n.goal.mode);
+      setText(String(n.goal.kcal));
+    }
+  }, [open, n.goal.mode, n.goal.kcal]);
+  const kcal = Math.round(parseNum(text) ?? 0);
+  const valid = kcal > 0 && kcal <= 3000;
+  const bal = goalBalance({ enabled: true, mode, kcal });
+  const share = maintenance > 0 ? kcal / maintenance : 0;
+
+  const save = async (enabled: boolean) => {
+    await updateNutrition((x) => ({ ...x, goal: enabled ? { enabled, mode, kcal } : { ...x.goal, enabled: false } }));
+    onClose();
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Meta diária"
+      footer={
+        <>
+          {n.goal.enabled && (
+            <Button className="flex-1" onClick={() => save(false)}>
+              Desativar meta
+            </Button>
+          )}
+          <Button variant="primary" className="flex-1" disabled={!valid} onClick={() => save(true)}>
+            Salvar
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field group label="Objetivo">
+          <Segmented value={mode} options={['deficit', 'surplus']} labels={['Déficit (perder)', 'Superávit (ganhar)']} onChange={(v) => setMode(v as 'deficit' | 'surplus')} />
+        </Field>
+        <Field group label={`${mode === 'deficit' ? 'Déficit' : 'Superávit'} por dia`}>
+          <DecimalInput value={text} onText={setText} suffix="kcal/dia" aria-label="kcal por dia" />
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(mode === 'deficit' ? [250, 500, 750, 1000] : [150, 250, 350, 500]).map((v) => (
+              <Chip key={v} active={kcal === v} onClick={() => setText(String(v))}>
+                {fmtNum(v)}
+              </Chip>
+            ))}
+          </div>
+        </Field>
+        {valid && (
+          <div className="rounded-xl bg-accent/10 p-3 text-sm">
+            <p className="font-semibold text-accent">
+              {fmtPace(bal)} · ≈ {fmtNum(Math.abs((bal * 30) / KCAL_PER_KG), 1)} kg/mês
+            </p>
+            {share > 0 && <p className="mt-1 text-xs text-muted">Isso é cerca de {fmtNum(share * 100)}% do seu gasto de manutenção (≈ {fmtNum(maintenance)} kcal/dia, contando o TEF).</p>}
+          </div>
+        )}
+        {valid && mode === 'deficit' && share > 0.25 && (
+          <p className="rounded-xl bg-amber-500/10 p-3 text-xs text-amber-200">
+            Déficits acima de uns 25% do gasto costumam ser difíceis de manter e aumentam a perda de massa muscular. Se for o plano, mantenha a proteína alta.
+          </p>
+        )}
+        <p className="text-xs text-zinc-500">
+          Conta usada: cerca de 7.700 kcal acumuladas ≈ 1 kg. É uma estimativa: no dia a dia o peso também oscila com água, sal e intestino, então compare com a
+          média móvel da aba Corpo depois de algumas semanas.
+        </p>
+      </div>
+    </Modal>
   );
 }

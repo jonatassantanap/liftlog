@@ -306,6 +306,8 @@ export interface NutritionSettings {
   };
   /** Thermic effect of food: % of each macro's calories (0–100). */
   tef: Macros & { enabled: boolean };
+  /** Daily energy-balance target: e.g. a 500 kcal deficit. Drives the expected rate of weight change. */
+  goal: { enabled: boolean; mode: 'deficit' | 'surplus'; kcal: number };
 }
 
 // ---------------------------------------------------------------- AI (Phase 3)

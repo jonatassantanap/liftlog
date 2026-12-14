@@ -88,6 +88,16 @@ export class LiftLogDB extends Dexie {
           });
       });
 
+    // v5: daily deficit/surplus target (off until the owner sets it).
+    this.version(5).upgrade(async (tx) => {
+      await tx
+        .table('settings')
+        .toCollection()
+        .modify((st: Settings) => {
+          if (st.nutrition && !st.nutrition.goal) st.nutrition.goal = defaultNutrition().goal;
+        });
+    });
+
     this.on('populate', (tx) => {
       tx.table('exercises').bulkAdd(seedExercises());
       tx.table('settings').add(defaultSettings());
@@ -113,6 +123,7 @@ export function defaultNutrition(): NutritionSettings {
     profile: { sex: 'M', age: 30, heightCm: 175, weightKg: 75 },
     activity: { enabled: true, level: 'sedentary', customMode: 'factor', customFactor: 1.3, customKcal: 300 },
     tef: { enabled: true, protein: 25, carbs: 8, fat: 2, alcohol: 15 },
+    goal: { enabled: false, mode: 'deficit', kcal: 500 },
   };
 }
 

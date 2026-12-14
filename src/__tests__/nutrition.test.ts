@@ -3,7 +3,19 @@ import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { LiftLogDB, defaultNutrition } from '../db/db';
 import type { FoodEntry } from '../db/types';
-import { activityKcal, daySummary, intakeTotals, macroKcal, mifflinStJeor, tefKcal, withNutritionDefaults } from '../lib/nutrition';
+import {
+  activityKcal,
+  averageBalance,
+  daySummary,
+  goalBalance,
+  goalIntake,
+  intakeTotals,
+  macroKcal,
+  mifflinStJeor,
+  tefKcal,
+  weeklyKg,
+  withNutritionDefaults,
+} from '../lib/nutrition';
 import { fmtNum, fmtSigned, parseNum } from '../lib/num';
 
 const entry = (p: Partial<FoodEntry>): FoodEntry => ({
@@ -69,6 +81,36 @@ describe('nutrition', () => {
     expect(n.tef.protein).toBe(25);
   });
 
+  it('daily goal: pace and how much is left to eat', () => {
+    expect(goalBalance({ enabled: true, mode: 'deficit', kcal: 500 })).toBe(-500);
+    expect(goalBalance({ enabled: true, mode: 'surplus', kcal: 300 })).toBe(300);
+    expect(weeklyKg(-500)).toBeCloseTo(-0.4545, 3);
+    expect(weeklyKg(-1100)).toBeCloseTo(-1, 6);
+
+    const n = { ...defaultNutrition(), bmr: 1700, goal: { enabled: true, mode: 'deficit' as const, kcal: 500 } };
+    const burns = [{ id: 'b', date: '2026-12-14', name: 'Corrida', kcal: 300, createdAt: 0 }];
+    const meal = { protein: 100, carbs: 200, fat: 50 }; // 1650 kcal
+    const s = daySummary(n, [entry(meal)], burns);
+    const target = goalIntake(n, s);
+    // Eating exactly the target (same food mix, so same TEF share) lands on the goal, TEF included.
+    const f = target / s.intake.kcal;
+    const atTarget = daySummary(n, [entry({ protein: meal.protein * f, carbs: meal.carbs * f, fat: meal.fat * f })], burns);
+    expect(atTarget.balance).toBeCloseTo(-500, 6);
+    // Nothing eaten yet: still a sensible estimate (typical mix), above fixed − 500.
+    const empty = daySummary(n, [], burns);
+    expect(goalIntake(n, empty)).toBeGreaterThan(1700 + empty.activity + 300 - 500);
+  });
+
+  it('average balance only counts days with food logged', () => {
+    const n = defaultNutrition();
+    const logged = daySummary(n, [entry({ carbs: 250 })], []);
+    const empty = daySummary(n, [], []);
+    expect(averageBalance([empty, empty])).toBeNull();
+    const avg = averageBalance([logged, empty, logged])!;
+    expect(avg.days).toBe(2);
+    expect(avg.balance).toBeCloseTo(logged.balance);
+  });
+
   it('pt-BR number helpers', () => {
     expect(parseNum('62,5')).toBe(62.5);
     expect(fmtNum(1234.5, 1)).toBe('1.234,5');
@@ -90,5 +132,22 @@ it('v4 adds nutrition tables and default energy settings to an existing database
   expect(await db.bodyweights.count()).toBe(1);
   await db.foodEntries.add(entry({ id: 'e' }));
   expect(await db.foodEntries.where('date').equals('2026-12-14').count()).toBe(1);
+  db.close();
+});
+
+it('v5 adds an (off) daily goal to existing energy settings without touching the BMR', async () => {
+  const name = 'liftlog-migration-v5';
+  const v4 = new Dexie(name);
+  v4.version(4).stores({ settings: 'id', foods: 'id, name, favorite', foodEntries: 'id, date, foodId', burns: 'id, date, workoutId' });
+  await v4.open();
+  const { goal: _drop, ...old } = { ...defaultNutrition(), bmr: 1820, bmrConfigured: true };
+  void _drop;
+  await v4.table('settings').put({ id: 'app', unit: 'kg', warmupTemplates: [], nutrition: old });
+  v4.close();
+  const db = new LiftLogDB(name);
+  await db.open();
+  const n = (await db.settings.get('app'))!.nutrition;
+  expect(n.bmr).toBe(1820);
+  expect(n.goal).toEqual({ enabled: false, mode: 'deficit', kcal: 500 });
   db.close();
 });

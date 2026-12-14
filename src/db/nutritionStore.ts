@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
-import { daySummary, withNutritionDefaults } from '../lib/nutrition';
+import { averageBalance, daySummary, withNutritionDefaults } from '../lib/nutrition';
+import { addDays } from '../components/nutrition/dates';
 import { db, defaultNutrition, getSettings } from './db';
 import type { NutritionSettings } from './types';
 
@@ -30,4 +31,21 @@ export function useDay(date: string) {
   const burns = useLiveQuery(() => db.burns.where('date').equals(date).sortBy('createdAt'), [date]);
   const summary = useMemo(() => daySummary(n, entries ?? [], burns ?? []), [n, entries, burns]);
   return { n, entries, burns, summary };
+}
+
+/**
+ * Average daily balance over the `days` days *before* `date` (the day in progress is left out:
+ * half a day of food would look like a big deficit). Only days with food logged count.
+ */
+export function useRecentAverage(date: string, days = 7) {
+  const n = useNutrition();
+  const from = addDays(date, -days);
+  const to = addDays(date, -1);
+  const entries = useLiveQuery(() => db.foodEntries.where('date').between(from, to, true, true).toArray(), [from, to]);
+  const burns = useLiveQuery(() => db.burns.where('date').between(from, to, true, true).toArray(), [from, to]);
+  return useMemo(() => {
+    if (!entries || !burns) return undefined;
+    const dates = Array.from({ length: days }, (_, i) => addDays(date, -days + i));
+    return averageBalance(dates.map((d) => daySummary(n, entries.filter((e) => e.date === d), burns.filter((b) => b.date === d))));
+  }, [n, entries, burns, date, days]);
 }

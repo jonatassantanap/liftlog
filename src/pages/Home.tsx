@@ -9,7 +9,7 @@ import { Button, Card, EmptyState, PageHeader, cx } from '../components/ui';
 import { db } from '../db/db';
 import { summarizeSets } from '../lib/program';
 import { useDay } from '../db/nutritionStore';
-import { balanceWord, fmtBalance } from '../lib/nutrition';
+import { balanceWord, fmtBalance, goalIntake } from '../lib/nutrition';
 import { fmtNum } from '../lib/num';
 import { isoDate } from '../lib/stats';
 import { completedDayKeys, getActiveWorkout, startEmptyWorkout, startProgramWorkout } from '../lib/workout';
@@ -193,6 +193,14 @@ function TodayEnergy() {
           </p>
         ) : (
           <p className="truncate font-semibold">{n.bmrConfigured ? 'Nada lançado ainda hoje' : 'Configure seu TMB e lance as refeições'}</p>
+        )}
+        {n.goal.enabled && (
+          <p className="text-xs text-muted tabular-nums">
+            {(() => {
+              const left = Math.round(goalIntake(n, s) - s.intake.kcal);
+              return left >= 0 ? `Meta: ainda cabem ${fmtNum(left)} kcal` : `Meta: passou ${fmtNum(-left)} kcal`;
+            })()}
+          </p>
         )}
       </div>
       <ChevronRight size={18} className="text-zinc-600" />

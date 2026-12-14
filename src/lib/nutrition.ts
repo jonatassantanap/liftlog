@@ -118,7 +118,47 @@ export function withNutritionDefaults(n: Partial<NutritionSettings> | undefined,
     profile: { ...d.profile, ...n?.profile },
     activity: { ...d.activity, ...n?.activity },
     tef: { ...d.tef, ...n?.tef },
+    goal: { ...d.goal, ...n?.goal },
   };
+}
+
+// ---------------------------------------------------------------- goal
+
+/** Common rule of thumb: ~7700 kcal of accumulated deficit ≈ 1 kg of body weight. */
+export const KCAL_PER_KG = 7700;
+
+/** Target balance (eaten − spent): −500 for a 500 kcal deficit, +300 for a surplus. */
+export function goalBalance(goal: NutritionSettings['goal']): number {
+  return goal.mode === 'deficit' ? -Math.abs(goal.kcal) : Math.abs(goal.kcal);
+}
+
+/** Expected weight change per week (kg; negative = loss) for an average daily balance. */
+export function weeklyKg(dailyBalance: number): number {
+  return (dailyBalance * 7) / KCAL_PER_KG;
+}
+
+/** Share of eaten kcal that comes back as TEF: today's real mix, else a typical one (30/45/25 % P/C/G). */
+export function tefRatio(s: DaySummary, tef: NutritionSettings['tef']): number {
+  if (!tef.enabled) return 0;
+  if (s.intake.kcal > 0) return s.tef.total / s.intake.kcal;
+  return (0.3 * tef.protein + 0.45 * tef.carbs + 0.25 * tef.fat) / 100;
+}
+
+/**
+ * How much can be eaten today to land exactly on the goal.
+ * TEF grows with what you eat, so solve  I − (fixed + r·I) = goal  →  I = (fixed + goal) / (1 − r).
+ */
+export function goalIntake(n: NutritionSettings, s: DaySummary): number {
+  const fixed = s.bmr + s.activity + s.exercise;
+  const r = Math.min(0.5, tefRatio(s, n.tef));
+  return Math.max(0, (fixed + goalBalance(n.goal)) / (1 - r));
+}
+
+/** Average balance over the days that have food logged (empty days would look like huge deficits). */
+export function averageBalance(days: DaySummary[]): { days: number; balance: number } | null {
+  const logged = days.filter((d) => d.intake.kcal > 0);
+  if (!logged.length) return null;
+  return { days: logged.length, balance: logged.reduce((t, d) => t + d.balance, 0) / logged.length };
 }
 
 export const LB_PER_KG = 2.20462;
