@@ -1,12 +1,12 @@
 import { disconnect as driveDisconnect, redirectUri as driveRedirectUri, startAuth as startDriveAuth, validToken } from '../lib/googleDrive';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
-import { exportHistoryCsv, listImports, recomputePRs, undoImport } from '../lib/historyStore';
-import { downloadText } from '../lib/programExport';
+import { listImports, recomputePRs, undoImport } from '../lib/historyStore';
 import { ChevronLeft, ChevronRight, Download, Eye, EyeOff, Flame, HardDrive, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Field, IconButton, Input, NumberInput, PageHeader, Section, Segmented, Select, Toggle, cx } from '../components/ui';
 import { downloadBackup, importBackup } from '../db/backup';
+import { SpreadsheetButton } from '../components/ExportButtons';
 import { db, updateSettings } from '../db/db';
 import { useSettings } from '../db/hooks';
 import type { Settings, WarmupTemplate, WeightUnit } from '../db/types';
@@ -419,7 +419,9 @@ function BackupSection() {
         <Button disabled={busy} onClick={() => fileRef.current?.click()}>
           <Upload size={18} /> Importar JSON
         </Button>
+        <SpreadsheetButton className="col-span-2" />
       </div>
+      <p className="text-xs text-muted">Os dois exportam tudo: treinos, dieta, cofrinho e pesagens. O backup (JSON) restaura o app; as planilhas abrem no Excel/Numbers.</p>
       <input
         ref={fileRef}
         type="file"
@@ -465,20 +467,9 @@ function HistorySection() {
             <Upload size={18} /> Importar histórico
           </Button>
         </Link>
-        <Button
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              downloadText(`liftlog-history-${new Date().toISOString().slice(0, 10)}.csv`, await exportHistoryCsv(), 'text/csv');
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <Download size={18} /> Exportar CSV
-        </Button>
+        <SpreadsheetButton className="w-full" />
       </div>
+      <p className="text-xs text-zinc-500">As planilhas levam treino e dieta (um .zip com vários CSV); o treinos.csv de dentro pode ser importado de volta.</p>
       {!!imports?.length && (
         <ul className="divide-y divide-line/50 rounded-xl bg-bg">
           {imports.map((i) => (

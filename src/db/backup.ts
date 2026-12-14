@@ -131,16 +131,11 @@ export const canShareFiles = (file?: File) => {
   }
 };
 
-/**
- * Save a backup off the app: the share sheet (Save to Files / iCloud Drive /
- * Google Drive / email) where supported, otherwise a download.
- * Must be called straight from a tap (browsers require a user gesture).
- * Returns false if the user cancelled.
- */
-export async function saveBackupFile(file: File): Promise<boolean> {
+/** Share sheet where supported, else a download. Must run inside a tap. False = cancelled. */
+export async function shareOrDownload(file: File, title: string): Promise<boolean> {
   if (canShareFiles(file)) {
     try {
-      await navigator.share({ files: [file], title: 'Backup do HealthLog' });
+      await navigator.share({ files: [file], title });
     } catch (e) {
       if ((e as DOMException).name === 'AbortError') return false;
       download(file); // share refused (e.g. gesture expired) → download instead
@@ -148,6 +143,17 @@ export async function saveBackupFile(file: File): Promise<boolean> {
   } else {
     download(file);
   }
+  return true;
+}
+
+/**
+ * Save a backup off the app: the share sheet (Save to Files / iCloud Drive /
+ * Google Drive / email) where supported, otherwise a download.
+ * Must be called straight from a tap (browsers require a user gesture).
+ * Returns false if the user cancelled.
+ */
+export async function saveBackupFile(file: File): Promise<boolean> {
+  if (!(await shareOrDownload(file, 'Backup do HealthLog'))) return false;
   const s = await db.settings.get('app');
   if (s) await db.settings.put({ ...s, lastBackupAt: Date.now() });
   return true;

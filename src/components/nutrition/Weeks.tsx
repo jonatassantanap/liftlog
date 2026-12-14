@@ -9,6 +9,7 @@ import { fmtNum, fmtSigned } from '../../lib/num';
 import { isoDate, parseIsoDate } from '../../lib/stats';
 import { addDaysIso, sundayOf, weekLabel, weeklyWeightBlocks } from '../../lib/weeks';
 import { Button, Card, EmptyState, cx } from '../ui';
+import { ExportCard } from '../ExportButtons';
 
 const fmtBank = (k: number) => `${Math.round(k) > 0 ? '+' : Math.round(k) < 0 ? '−' : ''}${fmtNum(Math.abs(k))}`;
 const fmtDate = (d: string) => new Date(parseIsoDate(d)).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -103,7 +104,7 @@ export function WeeksTab() {
               <>
                 <Row
                   label="Balanço médio"
-                  value={`${Math.round(avg) === 0 ? '0' : `${balanceWord(avg)} de ${fmtNum(Math.abs(avg))}`} kcal/dia`}
+                  value={`${Math.round(avg) === 0 ? '0' : `${balanceWord(avg)} de ${fmtNum(Math.abs(Math.round(avg)))}`} kcal/dia`}
                   sub={`${logged.length} ${logged.length === 1 ? 'dia fechado' : 'dias fechados'} com refeições${openToday ? ' (hoje entra amanhã)' : ''}`}
                 />
                 <Row label="Cofrinho" value={`${fmtBank(bank)} kcal`} tone={bank >= 0 ? 'good' : 'warn'} />
@@ -124,6 +125,7 @@ export function WeeksTab() {
           </Card>
         );
       })}
+      <ExportCard />
     </>
   );
 }

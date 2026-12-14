@@ -67,3 +67,16 @@ export function weeklyWeightBlocks(entries: BodyweightEntry[], today: string): W
   }
   return blocks;
 }
+
+/** Sunday 00:00 (local) of the week containing `now`. */
+export function sundayStartMs(now: number): number {
+  return parseIsoDate(sundayOf(isoDate(now)));
+}
+
+/**
+ * Weekly backup reminder (owner's rule): from the first time the app is opened on/after Sunday,
+ * remind until a backup is made that week (any backup: file or Google Drive).
+ */
+export function weeklyBackupDue(lastBackupAt: number | undefined, now: number): boolean {
+  return (lastBackupAt ?? 0) < sundayStartMs(now);
+}

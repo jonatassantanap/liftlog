@@ -7,6 +7,7 @@ import { useExerciseMap } from '../components/ExerciseBrowser';
 import { useSettings } from '../db/hooks';
 import { Button, Card, EmptyState, PageHeader, cx } from '../components/ui';
 import { SettingsButton } from '../components/BottomNav';
+import { useWeeklyBackupDue } from '../components/BackupReminder';
 import { db } from '../db/db';
 import { summarizeSets } from '../lib/program';
 import { useDay } from '../db/nutritionStore';
@@ -30,11 +31,7 @@ export default function HomePage() {
     [],
   );
   const settings = useSettings();
-  const needsBackup = useLiveQuery(async () => {
-    const since = settings.lastBackupAt ?? 0;
-    const newer = await db.workouts.where('startedAt').above(since).filter((w) => w.status === 'completed').count();
-    return newer > 0 && Date.now() - since > 7 * 864e5;
-  }, [settings.lastBackupAt]);
+  const needsBackup = useWeeklyBackupDue();
   const counts = useLiveQuery(async () => ({ programs: await db.programs.count(), exercises: await db.exercises.count() }), []);
 
   const week = active?.weeks[active.currentWeekIndex];
@@ -74,7 +71,7 @@ export default function HomePage() {
           <div className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
             <p className="text-sm font-semibold text-amber-200">
               {settings.lastBackupAt
-                ? `Último backup há ${Math.floor((Date.now() - settings.lastBackupAt) / 864e5)} dias`
+                ? `Backup da semana pendente (último há ${Math.floor((Date.now() - settings.lastBackupAt) / 864e5)} dias)`
                 : 'Seus dados só existem neste celular'}
             </p>
             <p className="text-xs text-amber-100/70">Salve uma cópia no iCloud Drive / Google Drive: se perder o celular, você não perde os dados.</p>

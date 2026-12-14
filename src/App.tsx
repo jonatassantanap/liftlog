@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { BottomNav } from './components/BottomNav';
+import { BackupReminder } from './components/BackupReminder';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import ExercisesPage from './pages/Exercises';
 import HomePage from './pages/Home';
@@ -54,6 +55,7 @@ export default function App() {
       <ToastHost />
       <DriveReturn />
       <DayCloser />
+      <BackupReminder />
       <BottomNav />
       <UpdatePrompt />
     </BrowserRouter>

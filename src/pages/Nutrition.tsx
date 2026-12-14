@@ -227,7 +227,7 @@ function DayTab({ date, setDate, goGasto }: { date: string; setDate: (d: string)
           <p className="text-xs text-muted">
             Consumido {fmtNum(s.intake.kcal)} − Gasto {fmtNum(s.expenditure)} ={' '}
             <b className="text-zinc-200">
-              {Math.round(s.balance) === 0 ? 'equilíbrio' : `${balanceWord(s.balance)} de ${fmtNum(Math.abs(s.balance))} kcal`}
+              {Math.round(s.balance) === 0 ? 'equilíbrio' : `${balanceWord(s.balance)} de ${fmtNum(Math.abs(Math.round(s.balance)))} kcal`}
             </b>
           </p>
         </div>
@@ -757,7 +757,7 @@ function GoalCard({ n, s, date, closed }: { n: NutritionSettings; s: DaySummary;
             ) : recent ? (
               <>
                 <b className="text-zinc-200">Seu ritmo real</b> (média dos 7 dias anteriores, {recent.days} {recent.days === 1 ? 'dia' : 'dias'} com refeições lançadas):{' '}
-                {balanceWord(recent.balance)} de {fmtNum(Math.abs(recent.balance))} kcal/dia → <b className="text-zinc-200">{fmtPace(recent.balance)}</b>.
+                {balanceWord(recent.balance)} de {fmtNum(Math.abs(Math.round(recent.balance)))} kcal/dia → <b className="text-zinc-200">{fmtPace(recent.balance)}</b>.
               </>
             ) : (
               'Lance as refeições por alguns dias para ver aqui o seu ritmo real (média dos últimos 7 dias).'
