@@ -1,3 +1,4 @@
+import { missingStarterFoods } from './starterFoods';
 import Dexie, { type EntityTable } from 'dexie';
 import { seedExercises } from './seed';
 import { uid } from '../lib/id';
@@ -102,6 +103,12 @@ export class LiftLogDB extends Dexie {
 
     // v6: closed food-diary days with frozen energy settings (the calorie "cofrinho").
     this.version(6).stores({ dayClosures: 'date' });
+
+    // v7: foods the owner asked for in "Meus alimentos" (skips names already saved).
+    this.version(7).upgrade(async (tx) => {
+      const names = (await tx.table('foods').toArray()).map((f: { name: string }) => f.name);
+      await tx.table('foods').bulkAdd(missingStarterFoods(names, Date.now()));
+    });
 
     this.on('populate', (tx) => {
       tx.table('exercises').bulkAdd(seedExercises());

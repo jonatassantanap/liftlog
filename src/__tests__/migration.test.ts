@@ -45,3 +45,20 @@ it('v3 sets Claude Opus 5.5 as the AI model when no key was saved', async () => 
   expect((await db.settings.get('app'))!.ai).toEqual({ provider: 'anthropic', apiKey: '', model: 'claude-opus-5-5' });
   db.close();
 });
+
+it('v7 adds the starter foods once, keeping foods already saved with the same name', async () => {
+  const name = 'liftlog-migration-v7';
+  const v6 = new Dexie(name);
+  v6.version(6).stores({ settings: 'id', foods: 'id, name, favorite' });
+  await v6.open();
+  await v6.table('foods').put({ id: 'mine', name: 'ketchup', portion: '1 sachê', protein: 0, carbs: 2, fat: 0, alcohol: 0, favorite: 1, usedCount: 4, createdAt: 1 });
+  v6.close();
+  const db = new LiftLogDB(name);
+  await db.open();
+  const foods = await db.foods.toArray();
+  expect(foods).toHaveLength(5);
+  expect(foods.find((f) => f.id === 'mine')!.portion).toBe('1 sachê');
+  const req = foods.find((f) => f.name === 'Requeijão cremoso')!;
+  expect(req.protein * 4 + req.carbs * 4 + req.fat * 9).toBeCloseTo(79.2, 0);
+  db.close();
+});
