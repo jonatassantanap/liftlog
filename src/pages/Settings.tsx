@@ -121,6 +121,15 @@ export default function SettingsPage() {
             <Toggle label="Som do descanso" checked={s.restTimerSound} onChange={(v) => set({ restTimerSound: v })} />
             <Toggle label="Vibrar" checked={s.restTimerVibrate} onChange={(v) => set({ restTimerVibrate: v })} />
           </div>
+          {s.restTimerSound && (
+            <div className="space-y-1">
+              <Toggle label="Tocar também com o app em segundo plano" checked={s.restTimerBackground !== false} onChange={(v) => set({ restTimerBackground: v })} />
+              <p className="text-xs text-muted">
+                O iPhone pausa o app quando você sai dele. Ligado, o descanso vira uma faixa de áudio (silêncio + bipes no fim) que o iPhone continua tocando com o app fechado ou a tela bloqueada.
+                Efeito colateral: como qualquer áudio, ela pausa a música de outros apps (Spotify etc.) durante o descanso. O som sai pelo volume de mídia, não pelo da campainha.
+              </p>
+            </div>
+          )}
         </Section>
 
         <Section title="Barras">

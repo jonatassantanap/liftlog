@@ -400,6 +400,8 @@ export interface Settings {
   intensityDisplay: 'rpe' | 'rir';
   restTimerSound: boolean;
   restTimerVibrate: boolean;
+  /** Play the rest as one audio track so the beep also sounds with the app in the background (iPhone). Pauses other apps' music. Default on. */
+  restTimerBackground?: boolean;
   /** Offer a backup after each finished workout. */
   backupAfterWorkout: boolean;
   lastBackupAt?: number;

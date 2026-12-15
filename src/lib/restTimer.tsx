@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSettings } from '../db/hooks';
+import { restAudioPlaying, startRestAudio, stopRestAudio } from './restAudio';
 
 interface TimerState {
   endAt: number;
@@ -136,6 +137,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   const prefs = useRef(settings);
   prefs.current = settings;
 
+  const bgSound = () => prefs.current.restTimerSound && prefs.current.restTimerBackground !== false;
+
   const set = useCallback((s: TimerState | null) => {
     fired.current = false;
     save(s);
@@ -153,7 +156,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!state || fired.current || now < state.endAt) return;
     fired.current = true;
-    if (prefs.current.restTimerSound) playChime();
+    // The background track beeps by itself; only beep here when it isn't playing.
+    if (prefs.current.restTimerSound && !restAudioPlaying()) playChime();
     if (prefs.current.restTimerVibrate) navigator.vibrate?.([300, 120, 300]);
     if (document.visibilityState === 'hidden') void notify('Descanso acabou', state.label ? `Próximo: ${state.label}` : 'Hora da próxima série');
     const t = setTimeout(() => set(null), 2500);
@@ -166,10 +170,21 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       remaining: state ? Math.max(0, Math.ceil((state.endAt - now) / 1000)) : 0,
       start: (seconds, label) => {
         unlockAudio();
-        if (seconds > 0) set({ endAt: Date.now() + seconds * 1000, total: seconds, label });
+        if (seconds <= 0) return;
+        const endAt = Date.now() + seconds * 1000;
+        if (bgSound()) startRestAudio(endAt, label);
+        set({ endAt, total: seconds, label });
       },
-      adjust: (d) => state && set({ ...state, endAt: Math.max(Date.now() + 1000, state.endAt + d * 1000), total: Math.max(1, state.total + d) }),
-      stop: () => set(null),
+      adjust: (d) => {
+        if (!state) return;
+        const endAt = Math.max(Date.now() + 1000, state.endAt + d * 1000);
+        if (bgSound()) startRestAudio(endAt, state.label);
+        set({ ...state, endAt, total: Math.max(1, state.total + d) });
+      },
+      stop: () => {
+        stopRestAudio();
+        set(null);
+      },
     }),
     [state, now, set],
   );
