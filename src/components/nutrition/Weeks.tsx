@@ -32,43 +32,28 @@ export function WeeksTab() {
   }, [recent, blocks, thisWeek]);
 
   if (!recent || !sinceAll) return null;
-  // A reset ("Zerar") mid-week also restarts this week's count.
-  const weekFrom = n.bankSince && n.bankSince > thisWeek ? n.bankSince : thisWeek;
-  const week = bankTotal((recent ?? []).filter((d) => d.date >= weekFrom));
+  // The cofrinho is permanent: it adds up every closed day since the last "Zerar" (or since the start).
   const total = bankTotal(sinceAll);
-  const daysLeft = 7 - Math.round((parseIsoDate(today) - parseIsoDate(thisWeek)) / 864e5); // today..Saturday
-  const perDay = week.kcal / daysLeft;
 
   return (
     <>
       <Card className="space-y-3">
         <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-zinc-300">
-          <PiggyBank size={18} /> Cofrinho desta semana
+          <PiggyBank size={18} /> Cofrinho
         </h2>
         <div className="flex items-baseline gap-2">
-          <span className={cx('text-4xl font-black tabular-nums', week.kcal >= 0 ? 'text-accent' : 'text-orange-400')}>{fmtBank(week.kcal)}</span>
-          <span className="text-sm text-muted">kcal {bankWord(week.kcal)}</span>
+          <span className={cx('text-4xl font-black tabular-nums', total.kcal >= 0 ? 'text-accent' : 'text-orange-400')}>{fmtBank(total.kcal)}</span>
+          <span className="text-sm text-muted">kcal {bankWord(total.kcal)}</span>
         </div>
         <p className="text-xs text-muted">
-          {weekLabel(thisWeek)}{weekFrom !== thisWeek && ` (zerado em ${fmtDate(weekFrom)})`} · {week.days} {week.days === 1 ? 'dia fechado' : 'dias fechados'}.{' '}
+          {n.bankSince ? `Desde ${fmtDate(n.bankSince)} (último "Zerar")` : 'Desde o começo'} · {total.days} {total.days === 1 ? 'dia fechado' : 'dias fechados'} · ≈{' '}
+          {fmtNum(Math.abs(total.kcal / KCAL_PER_KG), 2)} kg {total.kcal >= 0 ? 'a mais de perda' : 'a menos de perda'} do que a meta previa.{' '}
           {n.goal.enabled
             ? `Em relação à meta (${n.goal.mode === 'deficit' ? 'déficit' : 'superávit'} de ${fmtNum(n.goal.kcal)} kcal/dia).`
-            : 'Sem meta definida: conta o balanço puro (déficit guarda, superávit tira).'}
+            : 'Sem meta definida: conta o balanço puro (déficit guarda, superávit tira).'}{' '}
+          Ele só volta a zero quando você zerar.
         </p>
-        {week.days > 0 && Math.round(perDay) !== 0 && (
-          <p className="rounded-xl bg-bg p-3 text-sm">
-            Para fechar a semana na linha, nos {daysLeft} {daysLeft === 1 ? 'dia que resta' : 'dias que restam'} (com hoje) dá para comer{' '}
-            <b className="tabular-nums">≈ {fmtNum(Math.abs(perDay))} kcal/dia {perDay > 0 ? 'a mais' : 'a menos'}</b> do que a meta.
-          </p>
-        )}
         <div className="space-y-2 border-t border-line/60 pt-3 text-sm">
-          <p>
-            Total {n.bankSince ? `desde ${fmtDate(n.bankSince)}` : 'acumulado'}:{' '}
-            <b className={cx('tabular-nums', total.kcal >= 0 ? 'text-accent' : 'text-orange-400')}>{fmtBank(total.kcal)} kcal</b>
-            <span className="block text-xs text-muted">
-              ≈ {fmtNum(Math.abs(total.kcal / KCAL_PER_KG), 2)} kg {total.kcal >= 0 ? 'a mais de perda' : 'a menos de perda'} do que a meta previa · {total.days} dias
-            </span>
-          </p>
           <div className="flex gap-2">
             <Button
               className="flex-1"
@@ -76,7 +61,7 @@ export function WeeksTab() {
               onClick={async () => {
                 if (
                   !confirm(
-                    'Zerar o cofrinho?\n\nO saldo (desta semana e o total) volta a 0 e passa a contar a partir de hoje. Útil quando você ajusta o TMB e não quer carregar a "dívida" antiga.\n\nNenhum registro é apagado e dá para desfazer.',
+                    'Zerar o cofrinho?\n\nO saldo volta a 0 e passa a contar a partir de hoje. Útil quando você ajusta o TMB e não quer carregar a "dívida" antiga.\n\nNenhum registro é apagado e dá para desfazer.',
                   )
                 )
                   return;
@@ -127,7 +112,7 @@ export function WeeksTab() {
                   value={`${Math.round(avg) === 0 ? '0' : `${balanceWord(avg)} de ${fmtNum(Math.abs(Math.round(avg)))}`} kcal/dia`}
                   sub={`${logged.length} ${logged.length === 1 ? 'dia fechado' : 'dias fechados'} com refeições${openToday ? ' (hoje entra amanhã)' : ''}`}
                 />
-                <Row label="Cofrinho" value={`${fmtBank(bank)} kcal`} tone={bank >= 0 ? 'good' : 'warn'} />
+                <Row label="Somou ao cofrinho" value={`${fmtBank(bank)} kcal`} tone={bank >= 0 ? 'good' : 'warn'} />
                 <Row label="Previsto pela dieta" value={`${fmtSigned(sum / KCAL_PER_KG, 2)} kg`} sub="só dos dias lançados" />
               </>
             ) : (

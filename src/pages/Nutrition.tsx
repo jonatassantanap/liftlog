@@ -12,7 +12,6 @@ import { Button, Card, Chip, DecimalInput, Field, IconButton, Input, Modal, Page
 import { db } from '../db/db';
 import { useSettings } from '../db/hooks';
 import { refreezeDay, updateNutrition, useDay, useEnergyDays, useNutrition, useRecentAverage } from '../db/nutritionStore';
-import { sundayOf } from '../lib/weeks';
 import type { BurnEntry, Food, FoodEntry, NutritionSettings } from '../db/types';
 import { uid } from '../lib/id';
 import {
@@ -683,9 +682,9 @@ function fmtPace(dailyBalance: number): string {
 function GoalCard({ n, s, date, closed }: { n: NutritionSettings; s: DaySummary; date: string; closed: boolean }) {
   const [editing, setEditing] = useState(false);
   const recent = useRecentAverage(date);
-  const weekFrom = n.bankSince && n.bankSince > sundayOf(date) && n.bankSince <= date ? n.bankSince : sundayOf(date);
-  const weekSoFar = useEnergyDays(weekFrom, addDays(date, -1));
-  const weekBank = weekSoFar ? bankTotal(weekSoFar) : null;
+  // Permanent cofrinho up to the day before this one (since the last "Zerar").
+  const bankDays = useEnergyDays(n.bankSince ?? '0000-01-01', addDays(date, -1));
+  const weekBank = bankDays ? bankTotal(bankDays) : null;
   const dayResult = goalBalance(n.goal) - s.balance; // + = below the target (saved)
   const g = n.goal;
   const target = goalIntake(n, s);
@@ -757,12 +756,12 @@ function GoalCard({ n, s, date, closed }: { n: NutritionSettings; s: DaySummary;
               <Link to="/nutrition/semanas" className="mt-2 flex items-center gap-2 rounded-xl bg-bg p-2.5 text-xs text-muted">
                 <PiggyBank size={16} className={weekBank.kcal >= 0 ? 'text-accent' : 'text-orange-400'} />
                 <span className="flex-1">
-                  Cofrinho da semana:{' '}
+                  Cofrinho:{' '}
                   <b className={cx('tabular-nums', weekBank.kcal >= 0 ? 'text-accent' : 'text-orange-400')}>
                     {weekBank.kcal >= 0 ? '+' : '−'}
                     {fmtNum(Math.abs(weekBank.kcal))} kcal
                   </b>
-                  {weekBank.kcal > 0 ? ` (com ele, hoje caberiam ${fmtNum(left + weekBank.kcal)})` : ' (acima da meta nos dias anteriores)'}
+                  {weekBank.kcal > 0 ? ` (com ele, hoje caberiam ${fmtNum(left + weekBank.kcal)})` : ' (acima da meta no acumulado)'}
                 </span>
               </Link>
             )}
