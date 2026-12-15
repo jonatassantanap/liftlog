@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db/db';
 import { copyWeekForward, createProgram, newSlot } from '../lib/program';
-import { completeSet, finishWorkout, startProgramWorkout, swapWorkoutExercise } from '../lib/workout';
+import { addSet, completeSet, finishWorkout, startProgramWorkout, swapWorkoutExercise } from '../lib/workout';
 
 async function setup() {
   let p = createProgram('Block', 2, ['A']);
@@ -44,6 +44,36 @@ describe('workout flow', () => {
     const warm = next.filter((l) => l.type === 'warmup');
     // TM = 90% of e1RM 126.7 ≈ 114 → 40/50/60% ≈ 45 / 55 / 67.5 (rounded down)
     expect(warm.map((l) => l.suggestedWeight)).toEqual([45, 55, 67.5]);
+  });
+
+  it('a stray "Aq" set at the end of a barbell lift no longer blocks the 5/3/1 warm-ups', async () => {
+    let p = createProgram('Block', 1, ['A']);
+    const slot = newSlot('ex_back_squat', 3);
+    slot.sets = slot.sets.map((s, i) => ({ ...s, repMin: 5, repMax: 5, type: i === 2 ? ('warmup' as const) : s.type })); // 3rd set flipped to Aq
+    p.weeks[0].days[0].exercises.push(slot);
+    p.status = 'active';
+    await db.programs.add(p);
+    const id = await startProgramWorkout(p.id, 0, p.weeks[0].days[0].dayKey);
+    const logs = await db.setLogs.where('workoutId').equals(id).sortBy('order');
+    expect(logs.map((l) => l.type)).toEqual(['warmup', 'warmup', 'warmup', 'working', 'working']);
+    expect(logs.slice(0, 3).map((l) => l.warmupPercent)).toEqual([40, 50, 60]);
+  });
+
+  it('"+ Aquecimento" adds the 5/3/1 scheme before the work, then single warm-ups before the work', async () => {
+    let p = createProgram('Block', 1, ['A']);
+    p.weeks[0].days[0].exercises.push(newSlot('ex_back_squat', 2));
+    p.status = 'active';
+    await db.programs.add(p);
+    const id = await startProgramWorkout(p.id, 0, p.weeks[0].days[0].dayKey);
+    const weId = (await db.workouts.get(id))!.exercises[0].id;
+    const order = async () => (await db.setLogs.where('workoutExerciseId').equals(weId).sortBy('order')).map((l) => l.type);
+    // remove the automatic warm-ups, as if they had been deleted
+    await db.setLogs.where('workoutExerciseId').equals(weId).filter((l) => l.type === 'warmup').delete();
+    expect(await order()).toEqual(['working', 'working']);
+    await addSet(id, weId, 'warmup');
+    expect(await order()).toEqual(['warmup', 'warmup', 'warmup', 'working', 'working']);
+    await addSet(id, weId, 'warmup');
+    expect(await order()).toEqual(['warmup', 'warmup', 'warmup', 'warmup', 'working', 'working']);
   });
 
   it('swaps for remaining weeks and keeps the scheme', async () => {

@@ -96,16 +96,23 @@ async function buildExercise(
   const template = s.warmupTemplates.find((t) => t.id === templateId);
   const firstWork = prescription.find((p) => p.type !== 'warmup');
   const workingWeight = sug.sets[0]?.weight;
-  if (template && !prescription.some((p) => p.type === 'warmup')) {
+  // Warm-ups always come first. With a template (5/3/1 on barbell compounds) the template wins over
+  // warm-up sets written in the program: those are often a working set switched to "Aq" by a tap on
+  // its number in the builder, and used to block the 5/3/1 scheme and sit at the end.
+  if (template) {
     const tm = resolveTrainingMax({ savedTM: ex?.trainingMax, bestE1rm: best, workingWeight, workingReps: firstWork?.repMax });
     for (const w of buildWarmups(template, { trainingMax: tm, workingWeight, barWeight: barWeightFor(ex, s), step })) {
       logs.push(newLog(ctx.workoutId, we, logs.length, { type: 'warmup', warmupPercent: w.percent, suggestedWeight: w.weight || undefined, suggestedReps: w.reps }));
     }
+  } else {
+    for (const p of prescription.filter((x) => x.type === 'warmup')) {
+      logs.push(newLog(ctx.workoutId, we, logs.length, { type: 'warmup', targetRepMin: p.repMin, targetRepMax: p.repMax, suggestedReps: p.repMax }));
+    }
   }
 
   let wi = 0;
-  for (const p of prescription) {
-    const sg = p.type === 'warmup' ? undefined : sug.sets[wi++];
+  for (const p of prescription.filter((x) => x.type !== 'warmup')) {
+    const sg = sug.sets[wi++];
     logs.push(
       newLog(ctx.workoutId, we, logs.length, {
         type: p.type,
@@ -290,6 +297,7 @@ export async function uncompleteSet(log: SetLog): Promise<void> {
 }
 
 export async function addSet(workoutId: string, weId: string, type: SetLog['type'] = 'working', afterId?: string): Promise<void> {
+  if (type === 'warmup') return addWarmup(workoutId, weId);
   const logs = await db.setLogs.where('workoutExerciseId').equals(weId).sortBy('order');
   const we = (await db.workouts.get(workoutId))?.exercises.find((e) => e.id === weId);
   if (!we) return;
@@ -321,6 +329,37 @@ export async function deleteSet(log: SetLog): Promise<void> {
     // Drop sets hanging off this set go with it.
     await db.setLogs.where('workoutExerciseId').equals(log.workoutExerciseId).filter((l) => l.parentSetId === log.id).delete();
   });
+}
+
+/**
+ * "+ Aquecimento": warm-ups go before the first working set. With none yet, add the whole default
+ * scheme (5/3/1: 40/50/60% of the training max); otherwise one more, just before the work.
+ */
+export async function addWarmup(workoutId: string, weId: string): Promise<void> {
+  const settings = await getSettings();
+  const logs = await db.setLogs.where('workoutExerciseId').equals(weId).sortBy('order');
+  const we = (await db.workouts.get(workoutId))?.exercises.find((e) => e.id === weId);
+  if (!we) return;
+  const firstWorkIdx = logs.findIndex((l) => l.type !== 'warmup');
+  const insertAt = firstWorkIdx < 0 ? logs.length : firstWorkIdx;
+  const firstWork = logs[firstWorkIdx];
+  const workingWeight = firstWork?.weight || firstWork?.suggestedWeight;
+  const hasWarm = logs.some((l) => l.type === 'warmup');
+  const template = settings.warmupTemplates.find((t) => t.id === settings.defaultWarmupTemplateId);
+  let added: SetLog[];
+  if (!hasWarm && template) {
+    const ex = await db.exercises.get(we.exerciseId);
+    const best = await bestRecentE1rm(we.exerciseId, 120, workoutId);
+    const tm = resolveTrainingMax({ savedTM: ex?.trainingMax, bestE1rm: best, workingWeight, workingReps: firstWork?.targetRepMax });
+    const sets = buildWarmups(template, { trainingMax: tm, workingWeight, barWeight: barWeightFor(ex, settings), step: loadStep(ex, settings) });
+    added = sets.map((w) => newLog(workoutId, we, 0, { type: 'warmup', warmupPercent: w.percent, suggestedWeight: w.weight || undefined, suggestedReps: w.reps }));
+  } else {
+    const lastWarm = logs.slice(0, insertAt).reverse().find((l) => l.type === 'warmup');
+    added = [newLog(workoutId, we, 0, { type: 'warmup', suggestedWeight: lastWarm?.weight || lastWarm?.suggestedWeight, suggestedReps: lastWarm?.reps || lastWarm?.suggestedReps || 5 })];
+  }
+  if (!added.length) added = [newLog(workoutId, we, 0, { type: 'warmup', suggestedReps: 5 })];
+  const ordered = [...logs.slice(0, insertAt), ...added, ...logs.slice(insertAt)].map((l, i) => ({ ...l, order: i }));
+  await db.setLogs.bulkPut(ordered);
 }
 
 /** Recompute un-done warm-up weights after the working weight changes. */
