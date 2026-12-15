@@ -32,6 +32,11 @@ async function convertAllWeights(from: WeightUnit, to: WeightUnit, s: Settings) 
       unit: to,
       barbells: s.barbells.map((b) => ({ ...b, weight: r(b.weight) })),
       plates: s.plates.map((p) => ({ ...p, weight: r(p.weight) })),
+      weightPlan: s.weightPlan && {
+        ...s.weightPlan,
+        startWeight: Math.round(s.weightPlan.startWeight * f * 10) / 10,
+        weeklyChange: Math.round(s.weightPlan.weeklyChange * f * 100) / 100,
+      },
     });
   });
 }

@@ -32,7 +32,9 @@ export function WeeksTab() {
   }, [recent, blocks, thisWeek]);
 
   if (!recent || !sinceAll) return null;
-  const week = bankTotal((recent ?? []).filter((d) => d.date >= thisWeek));
+  // A reset ("Zerar") mid-week also restarts this week's count.
+  const weekFrom = n.bankSince && n.bankSince > thisWeek ? n.bankSince : thisWeek;
+  const week = bankTotal((recent ?? []).filter((d) => d.date >= weekFrom));
   const total = bankTotal(sinceAll);
   const daysLeft = 7 - Math.round((parseIsoDate(today) - parseIsoDate(thisWeek)) / 864e5); // today..Saturday
   const perDay = week.kcal / daysLeft;
@@ -48,7 +50,7 @@ export function WeeksTab() {
           <span className="text-sm text-muted">kcal {bankWord(week.kcal)}</span>
         </div>
         <p className="text-xs text-muted">
-          {weekLabel(thisWeek)} · {week.days} {week.days === 1 ? 'dia fechado' : 'dias fechados'}.{' '}
+          {weekLabel(thisWeek)}{weekFrom !== thisWeek && ` (zerado em ${fmtDate(weekFrom)})`} · {week.days} {week.days === 1 ? 'dia fechado' : 'dias fechados'}.{' '}
           {n.goal.enabled
             ? `Em relação à meta (${n.goal.mode === 'deficit' ? 'déficit' : 'superávit'} de ${fmtNum(n.goal.kcal)} kcal/dia).`
             : 'Sem meta definida: conta o balanço puro (déficit guarda, superávit tira).'}
@@ -59,23 +61,41 @@ export function WeeksTab() {
             <b className="tabular-nums">≈ {fmtNum(Math.abs(perDay))} kcal/dia {perDay > 0 ? 'a mais' : 'a menos'}</b> do que a meta.
           </p>
         )}
-        <div className="flex items-center gap-2 border-t border-line/60 pt-3 text-sm">
-          <p className="min-w-0 flex-1">
+        <div className="space-y-2 border-t border-line/60 pt-3 text-sm">
+          <p>
             Total {n.bankSince ? `desde ${fmtDate(n.bankSince)}` : 'acumulado'}:{' '}
             <b className={cx('tabular-nums', total.kcal >= 0 ? 'text-accent' : 'text-orange-400')}>{fmtBank(total.kcal)} kcal</b>
             <span className="block text-xs text-muted">
               ≈ {fmtNum(Math.abs(total.kcal / KCAL_PER_KG), 2)} kg {total.kcal >= 0 ? 'a mais de perda' : 'a menos de perda'} do que a meta previa · {total.days} dias
             </span>
           </p>
-          <Button
-            size="sm"
-            onClick={async () => {
-              if (!confirm('Zerar o cofrinho? O total passa a contar a partir de hoje. Nenhum registro é apagado.')) return;
-              await updateNutrition((x) => ({ ...x, bankSince: today }));
-            }}
-          >
-            <RotateCcw size={14} /> Zerar
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              className="flex-1"
+              disabled={n.bankSince === today}
+              onClick={async () => {
+                if (
+                  !confirm(
+                    'Zerar o cofrinho?\n\nO saldo (desta semana e o total) volta a 0 e passa a contar a partir de hoje. Útil quando você ajusta o TMB e não quer carregar a "dívida" antiga.\n\nNenhum registro é apagado e dá para desfazer.',
+                  )
+                )
+                  return;
+                await updateNutrition((x) => ({ ...x, bankSincePrev: x.bankSince ?? null, bankSince: today }));
+              }}
+            >
+              <RotateCcw size={16} /> {n.bankSince === today ? 'Cofrinho zerado hoje' : 'Zerar cofrinho'}
+            </Button>
+            {n.bankSincePrev !== undefined && (
+              <Button
+                onClick={async () => {
+                  if (!confirm('Desfazer o último "Zerar"? O saldo antigo volta a contar.')) return;
+                  await updateNutrition((x) => ({ ...x, bankSince: x.bankSincePrev ?? undefined, bankSincePrev: undefined }));
+                }}
+              >
+                Desfazer
+              </Button>
+            )}
+          </div>
         </div>
         <p className="text-[11px] leading-snug text-zinc-500">
           Quando um dia novo começa, o dia anterior é fechado com o TMB, a atividade, o TEF e a meta daquele momento. Mudar o TMB depois não altera dias fechados.

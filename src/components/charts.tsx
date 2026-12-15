@@ -21,6 +21,8 @@ export const SERIES = { primary: '#65a30d', secondary: '#0284c7' };
 const GRID = '#27272a';
 const AXIS = '#a1a1aa';
 const SURFACE = '#18181b';
+/** Reference line (the weight plan): neutral grey, told apart by its dashes, not by hue. */
+const PLAN = '#a1a1aa';
 
 const fmtShortDate = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
 
@@ -134,7 +136,7 @@ export function Bars({
 }
 
 /** Bodyweight: raw weigh-ins as dots + the Sunday–Saturday week average as a stepped line (shape + colour + legend). */
-export function WeightTrend({ data, unit }: { data: Array<{ t: number; weight: number; avg: number }>; unit: string }) {
+export function WeightTrend({ data, unit, withPlan }: { data: Array<{ t: number; weight: number; avg: number; plan?: number }>; unit: string; withPlan?: boolean }) {
   const last = data[data.length - 1];
   return (
     <div>
@@ -145,12 +147,17 @@ export function WeightTrend({ data, unit }: { data: Array<{ t: number; weight: n
         <span className="flex items-center gap-1.5">
           <span className="h-0.5 w-4 rounded" style={{ background: SERIES.primary }} /> Média da semana (dom–sáb)
         </span>
+        {withPlan && (
+          <span className="flex items-center gap-1.5">
+            <span className="w-4 border-t-2 border-dashed" style={{ borderColor: PLAN }} /> Plano
+          </span>
+        )}
       </div>
       <ChartFrame label="Peso corporal com média de cada semana, de domingo a sábado">
         <ComposedChart data={data} margin={{ top: 12, right: 44, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke={GRID} />
           <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={fmtShortDate} {...axisProps} minTickGap={24} />
-          <YAxis {...axisProps} width={44} domain={['dataMin - 1', 'dataMax + 1']} tickFormatter={(v: number) => v.toFixed(0)} />
+          <YAxis {...axisProps} width={44} domain={[(d: number) => Math.floor(d - 0.5), (d: number) => Math.ceil(d + 0.5)]} allowDecimals={false} tickFormatter={(v: number) => v.toFixed(0)} />
           <Tooltip
             cursor={{ stroke: AXIS, strokeWidth: 1, strokeDasharray: '3 3' }}
             content={({ active, payload }) =>
@@ -160,11 +167,15 @@ export function WeightTrend({ data, unit }: { data: Array<{ t: number; weight: n
                   rows={[
                     { label: 'Pesagem', value: `${String(payload[0].payload.weight).replace('.', ',')} ${unit}`, color: SERIES.secondary },
                     { label: 'Média da semana', value: `${payload[0].payload.avg.toFixed(1).replace('.', ',')} ${unit}`, color: SERIES.primary },
+                    ...(payload[0].payload.plan != null
+                      ? [{ label: 'Plano', value: `${payload[0].payload.plan.toFixed(1).replace('.', ',')} ${unit}`, color: PLAN }]
+                      : []),
                   ]}
                 />
               ) : null
             }
           />
+          {withPlan && <Line dataKey="plan" type="linear" stroke={PLAN} strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} connectNulls isAnimationActive={false} />}
           <Scatter dataKey="weight" fill={SERIES.secondary} shape={(p: { cx?: number; cy?: number }) => <circle cx={p.cx} cy={p.cy} r={4} fill={SERIES.secondary} stroke={SURFACE} strokeWidth={2} />} isAnimationActive={false} />
           <Line
             dataKey="avg"

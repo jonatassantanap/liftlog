@@ -310,6 +310,8 @@ export interface NutritionSettings {
   goal: { enabled: boolean; mode: 'deficit' | 'surplus'; kcal: number };
   /** The cofrinho counts closed days from this date on (set by "Zerar cofrinho"). */
   bankSince?: string;
+  /** bankSince before the last "Zerar", so it can be undone. null = there was none. */
+  bankSincePrev?: string | null;
 }
 
 /**
@@ -408,4 +410,6 @@ export interface Settings {
   lastDriveBackupAt?: number;
   ai: AISettings;
   nutrition: NutritionSettings;
+  /** Programmed weight change shown in Corpo (owner asked). Unset = off. */
+  weightPlan?: { start: string; startWeight: number; weeklyChange: number };
 }

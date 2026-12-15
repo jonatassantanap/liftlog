@@ -666,7 +666,8 @@ function fmtPace(dailyBalance: number): string {
 function GoalCard({ n, s, date, closed }: { n: NutritionSettings; s: DaySummary; date: string; closed: boolean }) {
   const [editing, setEditing] = useState(false);
   const recent = useRecentAverage(date);
-  const weekSoFar = useEnergyDays(sundayOf(date), addDays(date, -1));
+  const weekFrom = n.bankSince && n.bankSince > sundayOf(date) && n.bankSince <= date ? n.bankSince : sundayOf(date);
+  const weekSoFar = useEnergyDays(weekFrom, addDays(date, -1));
   const weekBank = weekSoFar ? bankTotal(weekSoFar) : null;
   const dayResult = goalBalance(n.goal) - s.balance; // + = below the target (saved)
   const g = n.goal;

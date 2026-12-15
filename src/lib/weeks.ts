@@ -80,3 +80,38 @@ export function sundayStartMs(now: number): number {
 export function weeklyBackupDue(lastBackupAt: number | undefined, now: number): boolean {
   return (lastBackupAt ?? 0) < sundayStartMs(now);
 }
+
+// ---------------------------------------------------------------- programmed weight change
+
+export interface WeightPlan {
+  /** First day of the plan (ISO date). */
+  start: string;
+  /** Weight on the start date, in the app's unit. */
+  startWeight: number;
+  /** Change per week in the app's unit: negative = loss, positive = gain. */
+  weeklyChange: number;
+}
+
+/** Planned weight on a date (straight line from the start). Undefined before the start. */
+export function projectedWeight(plan: WeightPlan, date: string): number | undefined {
+  if (date < plan.start) return undefined;
+  const days = (parseIsoDate(date) - parseIsoDate(plan.start)) / 864e5;
+  return plan.startWeight + (plan.weeklyChange * days) / 7;
+}
+
+/** Actual − planned (negative = below the plan). Undefined before the start. */
+export function planDiff(plan: WeightPlan, weight: number, date: string): number | undefined {
+  const p = projectedWeight(plan, date);
+  return p == null ? undefined : Math.round((weight - p) * 100) / 100;
+}
+
+/** A week's average vs the plan: mean of (weight − plan) over the weigh-ins on/after the start. */
+export function weekPlanDiff(plan: WeightPlan, entries: Array<{ date: string; weight: number }>): number | undefined {
+  const d = entries.map((e) => planDiff(plan, e.weight, e.date)).filter((x): x is number => x != null);
+  return d.length ? Math.round((d.reduce((a, b) => a + b, 0) / d.length) * 100) / 100 : undefined;
+}
+
+/** Being below the plan is good when losing, above is good when gaining. */
+export function planIsOnTrack(plan: WeightPlan, diff: number): boolean {
+  return plan.weeklyChange <= 0 ? diff <= 0.05 : diff >= -0.05;
+}

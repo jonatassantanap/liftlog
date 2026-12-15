@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Camera, Check, Columns2, ImagePlus, Loader2, Scale, Trash2, X } from 'lucide-react';
+import { Camera, Check, Columns2, ImagePlus, Loader2, Pencil, Scale, TrendingDown, Trash2, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { WeightTrend } from '../components/charts';
 import { SettingsButton } from '../components/BottomNav';
@@ -7,11 +7,12 @@ import { Button, Card, Chip, DecimalInput, EmptyState, Field, IconButton, Input,
 import { fmtNum, fmtSigned, parseNum, toField } from '../lib/num';
 import { db } from '../db/db';
 import { useSettings } from '../db/hooks';
+import { updateSettings } from '../db/db';
 import type { PhotoPose, ProgressPhoto } from '../db/types';
 import { uid } from '../lib/id';
 import { resizeImage, useObjectUrl } from '../lib/images';
 import { DAY, isoDate, parseIsoDate } from '../lib/stats';
-import { weekLabel, weeklyWeightBlocks } from '../lib/weeks';
+import { planDiff, planIsOnTrack, projectedWeight, weekLabel, weekPlanDiff, weeklyWeightBlocks, type WeightPlan } from '../lib/weeks';
 
 const POSES: PhotoPose[] = ['front', 'side', 'back', 'other'];
 const POSE_LABEL: Record<PhotoPose, string> = { front: 'Frente', side: 'Lado', back: 'Costas', other: 'Outra' };
@@ -52,8 +53,9 @@ const RANGES = [
 ] as const;
 
 function WeightTab() {
-  const unit = useSettings().unit;
+  const { unit, weightPlan: plan } = useSettings();
   const entries = useLiveQuery(() => db.bodyweights.orderBy('date').toArray(), []);
+  const [planOpen, setPlanOpen] = useState(false);
   const [date, setDate] = useState(isoDate(Date.now()));
   const existing = entries?.find((e) => e.date === date);
   const [value, setValue] = useState<number | undefined>(undefined);
@@ -65,8 +67,11 @@ function WeightTab() {
   // Sunday–Saturday blocks: a finished week's average never drifts like a rolling 7-day one.
   const blocks = useMemo(() => weeklyWeightBlocks(entries ?? [], today), [entries, today]);
   const series = useMemo(
-    () => blocks.flatMap((b) => b.entries.map((e) => ({ date: e.date, t: parseIsoDate(e.date), weight: e.weight, avg: b.avg, bodyFat: e.bodyFat, note: e.note }))),
-    [blocks],
+    () =>
+      blocks.flatMap((b) =>
+        b.entries.map((e) => ({ date: e.date, t: parseIsoDate(e.date), weight: e.weight, avg: b.avg, plan: plan && projectedWeight(plan, e.date), bodyFat: e.bodyFat, note: e.note })),
+      ),
+    [blocks, plan],
   );
   const days = RANGES.find((r) => r.key === range)!.days;
   const shown = series.filter((p) => !Number.isFinite(days) || p.t >= Date.now() - days * DAY);
@@ -159,8 +164,10 @@ function WeightTab() {
                 </Chip>
               ))}
             </div>
-            {shown.length ? <WeightTrend data={shown} unit={unit} /> : <p className="py-10 text-center text-sm text-muted">Nenhuma pesagem neste período.</p>}
+            {shown.length ? <WeightTrend data={shown} unit={unit} withPlan={!!plan} /> : <p className="py-10 text-center text-sm text-muted">Nenhuma pesagem neste período.</p>}
           </Card>
+
+          <PlanCard plan={plan} unit={unit} blocks={blocks} onEdit={() => setPlanOpen(true)} />
 
           <section className="space-y-2">
             <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Semanas (domingo a sábado)</h2>
@@ -176,6 +183,7 @@ function WeightTab() {
                   </span>
                   <span className="w-16 text-right text-xs text-muted tabular-nums">{b.change != null ? fmtSigned(b.change, 2) : ''}</span>
                 </div>
+                {plan && <PlanLine plan={plan} diff={weekPlanDiff(plan, b.entries)} unit={unit} label="Média vs plano" className="border-b border-line/40 bg-surface-2/30 px-4 py-1.5" />}
                 <ul className="divide-y divide-line/40">
                   {[...b.entries].reverse().map((e) => (
                     <li key={e.id} className="flex items-center gap-3 px-4 py-1.5">
@@ -189,8 +197,11 @@ function WeightTab() {
                           </span>
                         )}
                       </button>
-                      <span className="font-semibold tabular-nums">
-                        {fmtNum(e.weight, 2)} {unit}
+                      <span className="text-right">
+                        <span className="block font-semibold tabular-nums">
+                          {fmtNum(e.weight, 2)} {unit}
+                        </span>
+                        {plan && <PlanBadge plan={plan} diff={planDiff(plan, e.weight, e.date)} />}
                       </span>
                       <IconButton
                         label="Excluir pesagem"
@@ -208,7 +219,188 @@ function WeightTab() {
           </section>
         </>
       )}
+      <PlanModal open={planOpen} onClose={() => setPlanOpen(false)} plan={plan} unit={unit} entries={entries ?? []} blocks={blocks} />
     </>
+  );
+}
+
+// ---------------------------------------------------------------- programmed weight change
+
+const fmtKg = (v: number) => fmtNum(Math.abs(v), 2);
+
+function diffWords(plan: WeightPlan, diff: number, unit = '') {
+  if (Math.abs(diff) < 0.05) return { text: 'no plano', good: true };
+  return { text: `${fmtKg(diff)}${unit && ` ${unit}`} ${diff < 0 ? 'abaixo' : 'acima'}`, good: planIsOnTrack(plan, diff) };
+}
+
+/** Small "0,30 abaixo" under a weigh-in: actual vs the planned weight on that date. */
+function PlanBadge({ plan, diff }: { plan: WeightPlan; diff: number | undefined }) {
+  if (diff == null) return null;
+  const w = diffWords(plan, diff);
+  return <span className={cx('block text-[11px] font-semibold tabular-nums', w.good ? 'text-accent' : 'text-orange-400')}>{w.text}</span>;
+}
+
+function PlanLine({ plan, diff, unit, label, className }: { plan: WeightPlan; diff: number | undefined; unit: string; label: string; className?: string }) {
+  if (diff == null) return null;
+  const w = diffWords(plan, diff, unit);
+  return (
+    <p className={cx('flex items-baseline gap-2 text-xs', className)}>
+      <span className="flex-1 text-muted">{label}</span>
+      <b className={cx('tabular-nums', w.good ? 'text-accent' : 'text-orange-400')}>
+        {w.text}
+      </b>
+    </p>
+  );
+}
+
+function PlanCard({ plan, unit, blocks, onEdit }: { plan?: WeightPlan; unit: string; blocks: ReturnType<typeof weeklyWeightBlocks>; onEdit: () => void }) {
+  if (!plan)
+    return (
+      <Card className="space-y-2">
+        <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-zinc-300">
+          <TrendingDown size={16} /> Perda de peso programada
+        </h2>
+        <p className="text-sm text-muted">Defina quanto quer perder por semana e a data de início. Cada pesagem e cada semana mostram se você está abaixo ou acima do plano, e quanto.</p>
+        <Button variant="primary" className="w-full" onClick={onEdit}>
+          <TrendingDown size={18} /> Programar perda de peso
+        </Button>
+      </Card>
+    );
+  const today = isoDate(Date.now());
+  const lastClosed = [...blocks].reverse().find((b) => b.closed && weekPlanDiff(plan, b.entries) != null);
+  const current = blocks.find((b) => !b.closed);
+  const lossWord = plan.weeklyChange <= 0 ? 'Perda' : 'Ganho';
+  return (
+    <Card className="space-y-2">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-zinc-300">
+            <TrendingDown size={16} /> {lossWord} programad{plan.weeklyChange <= 0 ? 'a' : 'o'}: {fmtKg(plan.weeklyChange)} {unit}/semana
+          </h2>
+          <p className="text-xs text-muted">
+            Desde {fmtDate(plan.start)}, partindo de {fmtNum(plan.startWeight, 1)} {unit}. Hoje o plano está em{' '}
+            <b className="text-zinc-200 tabular-nums">
+              {projectedWeight(plan, today) != null ? `${fmtNum(projectedWeight(plan, today)!, 2)} ${unit}` : `— (começa em ${fmtDate(plan.start)})`}
+            </b>
+            .
+          </p>
+        </div>
+        <IconButton label="Editar plano" onClick={onEdit}>
+          <Pencil size={18} />
+        </IconButton>
+      </div>
+      {current && <PlanLine plan={plan} diff={weekPlanDiff(plan, current.entries)} unit={unit} label="Esta semana (parcial)" className="rounded-lg bg-bg px-3 py-2 text-sm" />}
+      {lastClosed && <PlanLine plan={plan} diff={weekPlanDiff(plan, lastClosed.entries)} unit={unit} label={`Semana de ${weekLabel(lastClosed.start)}`} className="rounded-lg bg-bg px-3 py-2 text-sm" />}
+      <p className="text-[11px] leading-snug text-zinc-500">
+        {plan.weeklyChange <= 0 ? 'Abaixo do plano (verde) = perdendo mais rápido que o previsto; acima (laranja) = mais devagar.' : 'Acima do plano (verde) = ganhando mais rápido que o previsto; abaixo (laranja) = mais devagar.'}{' '}
+        Cada pesagem é comparada com o plano daquele dia; cada semana, pela média das pesagens.
+      </p>
+    </Card>
+  );
+}
+
+function PlanModal({
+  open,
+  onClose,
+  plan,
+  unit,
+  entries,
+  blocks,
+}: {
+  open: boolean;
+  onClose: () => void;
+  plan?: WeightPlan;
+  unit: string;
+  entries: Array<{ date: string; weight: number }>;
+  blocks: ReturnType<typeof weeklyWeightBlocks>;
+}) {
+  const [start, setStart] = useState('');
+  const [startW, setStartW] = useState<string | undefined>(undefined);
+  const [rate, setRate] = useState('');
+  const [mode, setMode] = useState<'loss' | 'gain'>('loss');
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setStart(plan?.start ?? isoDate(Date.now()));
+      setStartW(plan ? toField(plan.startWeight, 1) : undefined);
+      setRate(plan ? toField(Math.abs(plan.weeklyChange), 2) : '');
+      setMode(plan && plan.weeklyChange > 0 ? 'gain' : 'loss');
+    }
+  }
+  // Suggested start weight: that week's average, else the nearest weigh-in on/before the start.
+  const block = blocks.find((b) => b.entries.some((e) => e.date === start)) ?? blocks.find((b) => start >= b.start && start <= b.entries[b.entries.length - 1].date);
+  const before = [...entries].reverse().find((e) => e.date <= start) ?? entries[0];
+  const suggested = block ? Math.round(block.avg * 10) / 10 : before?.weight;
+  const sw = parseNum(startW ?? '') ?? suggested;
+  const r = parseNum(rate);
+  const ok = !!start && sw != null && sw > 0 && r != null && r > 0 && r < 5;
+
+  const save = async () => {
+    if (!ok) return;
+    await updateSettings({ weightPlan: { start, startWeight: Math.round(sw! * 100) / 100, weeklyChange: mode === 'loss' ? -r! : r! } });
+    onClose();
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Perda de peso programada"
+      footer={
+        <>
+          {plan && (
+            <Button
+              variant="danger"
+              onClick={async () => {
+                if (!confirm('Desligar o plano? As pesagens não mudam.')) return;
+                await updateSettings({ weightPlan: undefined });
+                onClose();
+              }}
+            >
+              <Trash2 size={18} /> Desligar
+            </Button>
+          )}
+          <Button variant="primary" className="flex-1" disabled={!ok} onClick={save}>
+            <Check size={18} /> Salvar
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <Field group label="Objetivo">
+          <div className="flex gap-1.5">
+            <Chip active={mode === 'loss'} onClick={() => setMode('loss')}>
+              Perder peso
+            </Chip>
+            <Chip active={mode === 'gain'} onClick={() => setMode('gain')}>
+              Ganhar peso
+            </Chip>
+          </div>
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={`${mode === 'loss' ? 'Perda' : 'Ganho'} por semana (${unit})`}>
+            <DecimalInput value={rate} onText={setRate} placeholder="0,5" />
+          </Field>
+          <Field label="Data de início">
+            <Input type="date" value={start} onChange={(e) => e.target.value && setStart(e.target.value)} />
+          </Field>
+        </div>
+        <Field label={`Peso no início (${unit})`}>
+          <DecimalInput value={startW ?? (suggested != null ? toField(suggested, 1) : '')} onText={setStartW} />
+        </Field>
+        <p className="text-xs text-muted">
+          {block ? 'Sugestão: a média da semana da data de início.' : before ? `Sugestão: a pesagem de ${fmtDate(before.date)}.` : 'Digite o peso de partida.'} O plano é uma linha reta a partir desse peso.
+          {ok && (
+            <>
+              {' '}
+              Em 4 semanas: <b className="text-zinc-200 tabular-nums">{fmtNum(sw! + (mode === 'loss' ? -r! : r!) * 4, 1)} {unit}</b>; em 12 semanas:{' '}
+              <b className="text-zinc-200 tabular-nums">{fmtNum(sw! + (mode === 'loss' ? -r! : r!) * 12, 1)} {unit}</b>.
+            </>
+          )}
+        </p>
+      </div>
+    </Modal>
   );
 }
 
