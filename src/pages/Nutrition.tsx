@@ -247,8 +247,8 @@ function DayTab({ date, setDate, goGasto }: { date: string; setDate: (d: string)
         ) : (
           <ul className="divide-y divide-line/50">
             {(entries ?? []).map((e) => (
-              <li key={e.id}>
-                <button type="button" onClick={() => setEntryMode({ kind: 'edit', entry: e })} className="flex w-full items-center gap-3 py-2.5 text-left">
+              <li key={e.id} className="flex items-center gap-1">
+                <button type="button" onClick={() => setEntryMode({ kind: 'edit', entry: e })} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{e.name}</span>
                     <span className="block truncate text-xs text-muted">
@@ -261,6 +261,9 @@ function DayTab({ date, setDate, goGasto }: { date: string; setDate: (d: string)
                     {e.kcalOverride != null && <span className="block text-[10px] font-normal text-zinc-500">ajustado</span>}
                   </span>
                 </button>
+                <IconButton label={`Excluir ${e.name}`} onClick={() => deleteFoodEntry(e)}>
+                  <Trash2 size={18} />
+                </IconButton>
               </li>
             ))}
           </ul>
@@ -308,8 +311,8 @@ function DayTab({ date, setDate, goGasto }: { date: string; setDate: (d: string)
         ) : (
           <ul className="divide-y divide-line/50">
             {(burns ?? []).map((b) => (
-              <li key={b.id}>
-                <button type="button" onClick={() => setBurnMode({ burn: b })} className="flex w-full items-center gap-3 py-2.5 text-left">
+              <li key={b.id} className="flex items-center gap-1">
+                <button type="button" onClick={() => setBurnMode({ burn: b })} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{b.name}</span>
                     {b.durationMin != null && <span className="block text-xs text-muted">{fmtNum(b.durationMin)} min</span>}
@@ -318,6 +321,9 @@ function DayTab({ date, setDate, goGasto }: { date: string; setDate: (d: string)
                     {fmtNum(b.kcal)} <span className="text-xs font-normal text-muted">kcal</span>
                   </span>
                 </button>
+                <IconButton label={`Excluir ${b.name}`} onClick={() => deleteBurn(b)}>
+                  <Trash2 size={18} />
+                </IconButton>
               </li>
             ))}
           </ul>
@@ -657,6 +663,17 @@ function TefSection() {
 // ---------------------------------------------------------------- daily goal
 
 /** "≈ 0,45 kg/semana de perda" for an average daily balance. */
+/** Deletes at once (no dialog) and offers "Desfazer" for a few seconds. */
+async function deleteFoodEntry(e: FoodEntry) {
+  await db.foodEntries.delete(e.id);
+  toast(`“${e.name}” excluído`, 'ok', { label: 'Desfazer', run: () => db.foodEntries.put(e).then(() => undefined) });
+}
+
+async function deleteBurn(b: BurnEntry) {
+  await db.burns.delete(b.id);
+  toast(`“${b.name}” excluído`, 'ok', { label: 'Desfazer', run: () => db.burns.put(b).then(() => undefined) });
+}
+
 function fmtPace(dailyBalance: number): string {
   const kg = weeklyKg(dailyBalance);
   if (Math.abs(kg) < 0.005) return 'peso estável';

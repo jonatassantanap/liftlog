@@ -1,3 +1,4 @@
+import { toast } from '../Toast';
 import { Search, Star, PencilLine } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -117,7 +118,7 @@ export function EntryModal({ date, entry, food, onClose, onSaved }: { date: stri
   const remove = async () => {
     if (!entry) return;
     await db.foodEntries.delete(entry.id);
-    onSaved?.('Lançamento removido');
+    toast(`“${entry.name}” excluído`, 'ok', { label: 'Desfazer', run: () => db.foodEntries.put(entry).then(() => undefined) });
     onClose();
   };
 
@@ -354,6 +355,7 @@ export function BurnModal({ date, burn, preset, onClose }: { date: string; burn?
               variant="danger"
               onClick={async () => {
                 await db.burns.delete(burn.id);
+                toast(`“${burn.name}” excluído`, 'ok', { label: 'Desfazer', run: () => db.burns.put(burn).then(() => undefined) });
                 onClose();
               }}
             >
