@@ -101,8 +101,11 @@ async function notify(title: string, body: string) {
   try {
     // Android Chrome only allows notifications via the service worker.
     const reg = await navigator.serviceWorker?.getRegistration();
-    if (reg) await reg.showNotification(title, { body, tag: 'rest-timer', icon: `${import.meta.env.BASE_URL}pwa-192.png` });
-    else new Notification(title, { body, tag: 'rest-timer' });
+    // renotify: with a fixed tag, Android would otherwise replace the previous rest's notification
+    // silently (no sound, no vibration). vibrate works here even when navigator.vibrate is blocked.
+    const opts = { body, tag: 'rest-timer', renotify: true, silent: false, vibrate: [300, 120, 300], requireInteraction: false, icon: `${import.meta.env.BASE_URL}pwa-192.png` } as NotificationOptions;
+    if (reg) await reg.showNotification(title, opts);
+    else new Notification(title, opts);
   } catch {
     /* ignore */
   }

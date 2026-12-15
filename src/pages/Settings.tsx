@@ -125,7 +125,7 @@ export default function SettingsPage() {
             <div className="space-y-1">
               <Toggle label="Tocar também com o app em segundo plano" checked={s.restTimerBackground !== false} onChange={(v) => set({ restTimerBackground: v })} />
               <p className="text-xs text-muted">
-                O iPhone pausa o app quando você sai dele. Ligado, o descanso vira uma faixa de áudio (silêncio + bipes no fim) que o iPhone continua tocando com o app fechado ou a tela bloqueada.
+                O celular pausa ou desacelera o app quando você sai dele. Ligado, o descanso vira uma faixa de áudio (silêncio + bipes no fim) que o celular continua tocando com o app fechado ou a tela bloqueada. No Android, isso também mantém o app acordado para a notificação de fim do descanso (com vibração) chegar na hora.
                 Efeito colateral: como qualquer áudio, ela pausa a música de outros apps (Spotify etc.) durante o descanso. O som sai pelo volume de mídia, não pelo da campainha.
               </p>
             </div>

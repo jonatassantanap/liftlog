@@ -1,8 +1,9 @@
 /**
- * Background rest alarm for iPhone. iOS pauses a web app's JavaScript in the background, so a
- * beep scheduled by code never plays. Audio that is already playing keeps going, though: when the
+ * Background rest alarm (Android and iPhone). Phones pause or throttle a web app's JavaScript in the
+ * background, so a beep scheduled by code may never play. On Android the playing track also keeps
+ * the page awake, so the end-of-rest notification and its vibration fire on time. Audio that is already playing keeps going, though: when the
  * rest starts (a tap), we play ONE audio track = silence for the rest time + the beeps at the end.
- * Trade-off: like any audio playback on iOS, it pauses music from other apps.
+ * Trade-off: like any long audio playback, it pauses music from other apps (audio focus).
  */
 
 const RATE = 11025; // 8-bit mono: ~11 KB per second of rest (2 min ≈ 1.3 MB)
