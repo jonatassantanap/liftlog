@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Camera, Check, Columns2, ImagePlus, Loader2, Pencil, Scale, TrendingDown, Trash2, X } from 'lucide-react';
+import { Camera, Check, Columns2, ImagePlus, Loader2, Pencil, Pill, Scale, TrendingDown, Trash2, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { WeightTrend } from '../components/charts';
 import { SettingsButton } from '../components/BottomNav';
@@ -12,7 +12,8 @@ import type { PhotoPose, ProgressPhoto } from '../db/types';
 import { uid } from '../lib/id';
 import { resizeImage, useObjectUrl } from '../lib/images';
 import { DAY, isoDate, parseIsoDate } from '../lib/stats';
-import { planDiff, planIsOnTrack, projectedWeight, weekLabel, weekPlanDiff, weeklyWeightBlocks, type WeightPlan } from '../lib/weeks';
+import { addDaysIso, planDiff, planIsOnTrack, projectedWeight, weekLabel, weekPlanDiff, weeklyWeightBlocks, type WeightPlan } from '../lib/weeks';
+import { ASSUMED_BODY_FAT, creatineEstimate, creatineWater, saturationDays, type CreatinePlan } from '../lib/creatine';
 
 const POSES: PhotoPose[] = ['front', 'side', 'back', 'other'];
 const POSE_LABEL: Record<PhotoPose, string> = { front: 'Frente', side: 'Lado', back: 'Costas', other: 'Outra' };
@@ -53,7 +54,8 @@ const RANGES = [
 ] as const;
 
 function WeightTab() {
-  const { unit, weightPlan: plan } = useSettings();
+  const { unit, weightPlan: plan, creatine } = useSettings();
+  const [creatineOpen, setCreatineOpen] = useState(false);
   const entries = useLiveQuery(() => db.bodyweights.orderBy('date').toArray(), []);
   const [planOpen, setPlanOpen] = useState(false);
   const [date, setDate] = useState(isoDate(Date.now()));
@@ -69,9 +71,9 @@ function WeightTab() {
   const series = useMemo(
     () =>
       blocks.flatMap((b) =>
-        b.entries.map((e) => ({ date: e.date, t: parseIsoDate(e.date), weight: e.weight, avg: b.avg, plan: plan && projectedWeight(plan, e.date), bodyFat: e.bodyFat, note: e.note })),
+        b.entries.map((e) => ({ date: e.date, t: parseIsoDate(e.date), weight: e.weight, avg: b.avg, plan: plan && projectedWeight(plan, e.date, creatine), bodyFat: e.bodyFat, note: e.note })),
       ),
-    [blocks, plan],
+    [blocks, plan, creatine],
   );
   const days = RANGES.find((r) => r.key === range)!.days;
   const shown = series.filter((p) => !Number.isFinite(days) || p.t >= Date.now() - days * DAY);
@@ -164,10 +166,11 @@ function WeightTab() {
                 </Chip>
               ))}
             </div>
-            {shown.length ? <WeightTrend data={shown} unit={unit} withPlan={!!plan} /> : <p className="py-10 text-center text-sm text-muted">Nenhuma pesagem neste período.</p>}
+            {shown.length ? <WeightTrend data={shown} unit={unit} withPlan={!!plan} planLabel={creatine && plan ? 'Plano (+ água da creatina)' : 'Plano'} marker={creatine ? { t: parseIsoDate(creatine.start), label: 'Creatina' } : undefined} /> : <p className="py-10 text-center text-sm text-muted">Nenhuma pesagem neste período.</p>}
           </Card>
 
-          <PlanCard plan={plan} unit={unit} blocks={blocks} onEdit={() => setPlanOpen(true)} />
+          <PlanCard plan={plan} creatine={creatine} unit={unit} blocks={blocks} onEdit={() => setPlanOpen(true)} />
+          <CreatineCard creatine={creatine} plan={plan} unit={unit} onEdit={() => setCreatineOpen(true)} />
 
           <section className="space-y-2">
             <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Semanas (domingo a sábado)</h2>
@@ -183,7 +186,7 @@ function WeightTab() {
                   </span>
                   <span className="w-16 text-right text-xs text-muted tabular-nums">{b.change != null ? fmtSigned(b.change, 2) : ''}</span>
                 </div>
-                {plan && <PlanLine plan={plan} diff={weekPlanDiff(plan, b.entries)} unit={unit} label="Média vs plano" className="border-b border-line/40 bg-surface-2/30 px-4 py-1.5" />}
+                {plan && <PlanLine plan={plan} diff={weekPlanDiff(plan, b.entries, creatine)} unit={unit} label="Média vs plano" className="border-b border-line/40 bg-surface-2/30 px-4 py-1.5" />}
                 <ul className="divide-y divide-line/40">
                   {[...b.entries].reverse().map((e) => (
                     <li key={e.id} className="flex items-center gap-3 px-4 py-1.5">
@@ -201,7 +204,7 @@ function WeightTab() {
                         <span className="block font-semibold tabular-nums">
                           {fmtNum(e.weight, 2)} {unit}
                         </span>
-                        {plan && <PlanBadge plan={plan} diff={planDiff(plan, e.weight, e.date)} />}
+                        {plan && <PlanBadge plan={plan} diff={planDiff(plan, e.weight, e.date, creatine)} />}
                       </span>
                       <IconButton
                         label="Excluir pesagem"
@@ -219,6 +222,7 @@ function WeightTab() {
           </section>
         </>
       )}
+      <CreatineModal open={creatineOpen} onClose={() => setCreatineOpen(false)} creatine={creatine} unit={unit} entries={entries ?? []} />
       <PlanModal open={planOpen} onClose={() => setPlanOpen(false)} plan={plan} unit={unit} entries={entries ?? []} blocks={blocks} />
     </>
   );
@@ -253,7 +257,7 @@ function PlanLine({ plan, diff, unit, label, className }: { plan: WeightPlan; di
   );
 }
 
-function PlanCard({ plan, unit, blocks, onEdit }: { plan?: WeightPlan; unit: string; blocks: ReturnType<typeof weeklyWeightBlocks>; onEdit: () => void }) {
+function PlanCard({ plan, creatine, unit, blocks, onEdit }: { plan?: WeightPlan; creatine?: CreatinePlan; unit: string; blocks: ReturnType<typeof weeklyWeightBlocks>; onEdit: () => void }) {
   if (!plan)
     return (
       <Card className="space-y-2">
@@ -267,7 +271,7 @@ function PlanCard({ plan, unit, blocks, onEdit }: { plan?: WeightPlan; unit: str
       </Card>
     );
   const today = isoDate(Date.now());
-  const lastClosed = [...blocks].reverse().find((b) => b.closed && weekPlanDiff(plan, b.entries) != null);
+  const lastClosed = [...blocks].reverse().find((b) => b.closed && weekPlanDiff(plan, b.entries, creatine) != null);
   const current = blocks.find((b) => !b.closed);
   const lossWord = plan.weeklyChange <= 0 ? 'Perda' : 'Ganho';
   return (
@@ -280,7 +284,7 @@ function PlanCard({ plan, unit, blocks, onEdit }: { plan?: WeightPlan; unit: str
           <p className="text-xs text-muted">
             Desde {fmtDate(plan.start)}, partindo de {fmtNum(plan.startWeight, 1)} {unit}. Hoje o plano está em{' '}
             <b className="text-zinc-200 tabular-nums">
-              {projectedWeight(plan, today) != null ? `${fmtNum(projectedWeight(plan, today)!, 2)} ${unit}` : `— (começa em ${fmtDate(plan.start)})`}
+              {projectedWeight(plan, today, creatine) != null ? `${fmtNum(projectedWeight(plan, today, creatine)!, 2)} ${unit}` : `— (começa em ${fmtDate(plan.start)})`}
             </b>
             .
           </p>
@@ -289,13 +293,171 @@ function PlanCard({ plan, unit, blocks, onEdit }: { plan?: WeightPlan; unit: str
           <Pencil size={18} />
         </IconButton>
       </div>
-      {current && <PlanLine plan={plan} diff={weekPlanDiff(plan, current.entries)} unit={unit} label="Esta semana (parcial)" className="rounded-lg bg-bg px-3 py-2 text-sm" />}
-      {lastClosed && <PlanLine plan={plan} diff={weekPlanDiff(plan, lastClosed.entries)} unit={unit} label={`Semana de ${weekLabel(lastClosed.start)}`} className="rounded-lg bg-bg px-3 py-2 text-sm" />}
+      {current && <PlanLine plan={plan} diff={weekPlanDiff(plan, current.entries, creatine)} unit={unit} label="Esta semana (parcial)" className="rounded-lg bg-bg px-3 py-2 text-sm" />}
+      {lastClosed && <PlanLine plan={plan} diff={weekPlanDiff(plan, lastClosed.entries, creatine)} unit={unit} label={`Semana de ${weekLabel(lastClosed.start)}`} className="rounded-lg bg-bg px-3 py-2 text-sm" />}
       <p className="text-[11px] leading-snug text-zinc-500">
         {plan.weeklyChange <= 0 ? 'Abaixo do plano (verde) = perdendo mais rápido que o previsto; acima (laranja) = mais devagar.' : 'Acima do plano (verde) = ganhando mais rápido que o previsto; abaixo (laranja) = mais devagar.'}{' '}
         Cada pesagem é comparada com o plano daquele dia; cada semana, pela média das pesagens.
+        {creatine && ' O plano já soma a água esperada da creatina, então ela não conta como "acima".'}
       </p>
     </Card>
+  );
+}
+
+// ---------------------------------------------------------------- creatine
+
+const fmt1 = (v: number) => fmtNum(v, 1);
+
+function CreatineCard({ creatine, plan, unit, onEdit }: { creatine?: CreatinePlan; plan?: WeightPlan; unit: string; onEdit: () => void }) {
+  const today = isoDate(Date.now());
+  if (!creatine)
+    return (
+      <Card className="flex items-center gap-3">
+        <Pill size={20} className="shrink-0 text-muted" />
+        <p className="min-w-0 flex-1 text-sm text-muted">Vai começar creatina? O app calcula quanto de água ela deve somar na balança e não deixa isso parecer gordura.</p>
+        <Button size="sm" onClick={onEdit}>
+          Comecei creatina
+        </Button>
+      </Card>
+    );
+  const full = addDaysIso(creatine.start, saturationDays(creatine) - 1);
+  const now = creatineWater(creatine, today);
+  const started = today >= creatine.start;
+  return (
+    <Card className="space-y-2">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-zinc-300">
+            <Pill size={16} /> Creatina {started ? 'desde' : 'a partir de'}{' '}
+            {new Date(parseIsoDate(creatine.start)).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}
+          </h2>
+          <p className="text-xs text-muted">{creatine.loading ? 'Com saturação (20 g/dia por ~1 semana)' : 'Dose diária (3–5 g), sem saturação'}</p>
+        </div>
+        <IconButton label="Editar creatina" onClick={onEdit}>
+          <Pencil size={18} />
+        </IconButton>
+      </div>
+      <div className="grid grid-cols-2 gap-2 text-center">
+        <div className="rounded-xl bg-bg p-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Água esperada</p>
+          <p className="text-xl font-black tabular-nums">
+            +{fmt1(creatine.expected)} {unit}
+          </p>
+          <p className="text-[11px] text-muted tabular-nums">
+            faixa {fmt1(creatine.low)}–{fmt1(creatine.high)} · completa ~{fmtDate(full)}
+          </p>
+        </div>
+        <div className="rounded-xl bg-bg p-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Esperado hoje</p>
+          <p className="text-xl font-black tabular-nums">
+            +{fmt1(now)} {unit}
+          </p>
+          <p className="text-[11px] text-muted">{!started ? 'ainda não começou' : now >= creatine.expected ? 'músculo saturado' : 'subindo aos poucos'}</p>
+        </div>
+      </div>
+      <p className="text-[11px] leading-snug text-zinc-500">
+        É água dentro do músculo, não gordura, e não mexe no cofrinho. Calculado com {fmt1(creatine.weight)} {unit} e{' '}
+        {creatine.bodyFat != null ? `${fmt1(creatine.bodyFat)}% de gordura (último registrado)` : `${ASSUMED_BODY_FAT}% de gordura (estimado: nenhum % registrado)`}: ~1,4% da massa magra (faixa 1–2%), em linha com a média
+        de +0,86 kg dos estudos. {plan ? 'O plano de peso já desconta essa água.' : 'A linha "Creatina" no gráfico marca o início.'} Se parar de tomar, essa água sai em ~4–6 semanas.
+      </p>
+    </Card>
+  );
+}
+
+function CreatineModal({
+  open,
+  onClose,
+  creatine,
+  unit,
+  entries,
+}: {
+  open: boolean;
+  onClose: () => void;
+  creatine?: CreatinePlan;
+  unit: string;
+  entries: Array<{ date: string; weight: number; bodyFat?: number }>;
+}) {
+  const [start, setStart] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setStart(creatine?.start ?? addDaysIso(isoDate(Date.now()), 1));
+      setLoading(creatine?.loading ?? false);
+    }
+  }
+  const latest = entries[entries.length - 1];
+  const lastFat = [...entries].reverse().find((e) => e.bodyFat != null)?.bodyFat;
+  const weight = creatine?.weight ?? latest?.weight;
+  const bodyFat = creatine ? creatine.bodyFat : lastFat;
+  const est = weight ? creatineEstimate(weight, bodyFat) : undefined;
+
+  const save = async () => {
+    if (!est || !weight || !start) return;
+    await updateSettings({ creatine: { start, loading, expected: est.expected, low: est.low, high: est.high, weight, bodyFat } });
+    onClose();
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Creatina"
+      footer={
+        <>
+          {creatine && (
+            <Button
+              variant="danger"
+              onClick={async () => {
+                if (!confirm('Remover a creatina do app? O gráfico e o plano deixam de contar a água dela.')) return;
+                await updateSettings({ creatine: undefined });
+                onClose();
+              }}
+            >
+              <Trash2 size={18} /> Remover
+            </Button>
+          )}
+          <Button variant="primary" className="flex-1" disabled={!est || !start} onClick={save}>
+            <Check size={18} /> Salvar
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <Field label="Primeiro dia tomando">
+          <Input type="date" value={start} onChange={(e) => e.target.value && setStart(e.target.value)} />
+        </Field>
+        <Field group label="Como vai tomar">
+          <div className="flex flex-wrap gap-1.5">
+            <Chip active={!loading} onClick={() => setLoading(false)}>
+              3–5 g/dia
+            </Chip>
+            <Chip active={loading} onClick={() => setLoading(true)}>
+              Saturação (20 g/dia, 1 semana)
+            </Chip>
+          </div>
+        </Field>
+        {est ? (
+          <div className="rounded-xl bg-bg p-3 text-sm">
+            <p>
+              Ganho esperado de água: <b className="tabular-nums">+{fmt1(est.expected)} {unit}</b>{' '}
+              <span className="text-muted tabular-nums">
+                (faixa {fmt1(est.low)}–{fmt1(est.high)})
+              </span>
+              , chegando ao total em ~{loading ? '1 semana' : '4 semanas'}.
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              Massa magra ≈ {fmt1(est.ffm)} {unit} ({fmt1(weight!)} {unit} com{' '}
+              {bodyFat != null ? `${fmt1(bodyFat)}% de gordura, o último registrado` : `${ASSUMED_BODY_FAT}% de gordura estimado: registre um % na pesagem para ficar mais preciso`}). O valor fica fixo
+              a partir daqui.
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">Registre pelo menos uma pesagem para calcular o ganho esperado.</p>
+        )}
+      </div>
+    </Modal>
   );
 }
 

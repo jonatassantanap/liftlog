@@ -32,6 +32,13 @@ async function convertAllWeights(from: WeightUnit, to: WeightUnit, s: Settings) 
       unit: to,
       barbells: s.barbells.map((b) => ({ ...b, weight: r(b.weight) })),
       plates: s.plates.map((p) => ({ ...p, weight: r(p.weight) })),
+      creatine: s.creatine && {
+        ...s.creatine,
+        expected: Math.round(s.creatine.expected * f * 10) / 10,
+        low: Math.round(s.creatine.low * f * 10) / 10,
+        high: Math.round(s.creatine.high * f * 10) / 10,
+        weight: Math.round(s.creatine.weight * f * 10) / 10,
+      },
       weightPlan: s.weightPlan && {
         ...s.weightPlan,
         startWeight: Math.round(s.weightPlan.startWeight * f * 10) / 10,

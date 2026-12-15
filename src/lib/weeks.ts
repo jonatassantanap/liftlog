@@ -3,6 +3,7 @@
  * calorie "cofrinho". Dates are local ISO days ("2026-12-14"). Training stats keep
  * their own Monday weeks (stats.ts weekStart).
  */
+import { creatineWater, type CreatinePlan } from './creatine';
 import type { BodyweightEntry } from '../db/types';
 import { isoDate, parseIsoDate } from './stats';
 
@@ -92,22 +93,28 @@ export interface WeightPlan {
   weeklyChange: number;
 }
 
-/** Planned weight on a date (straight line from the start). Undefined before the start. */
-export function projectedWeight(plan: WeightPlan, date: string): number | undefined {
+/**
+ * Planned weight on a date (straight line from the start), plus the expected creatine water when
+ * creatine started after the plan (the scale goes up without fat; it shouldn't count as "above").
+ * Undefined before the start.
+ */
+export function projectedWeight(plan: WeightPlan, date: string, creatine?: CreatinePlan): number | undefined {
   if (date < plan.start) return undefined;
   const days = (parseIsoDate(date) - parseIsoDate(plan.start)) / 864e5;
-  return plan.startWeight + (plan.weeklyChange * days) / 7;
+  // Creatine already running when the plan started is in the start weight: only count the rest.
+  const water = creatineWater(creatine, date) - creatineWater(creatine, plan.start);
+  return plan.startWeight + (plan.weeklyChange * days) / 7 + water;
 }
 
 /** Actual − planned (negative = below the plan). Undefined before the start. */
-export function planDiff(plan: WeightPlan, weight: number, date: string): number | undefined {
-  const p = projectedWeight(plan, date);
+export function planDiff(plan: WeightPlan, weight: number, date: string, creatine?: CreatinePlan): number | undefined {
+  const p = projectedWeight(plan, date, creatine);
   return p == null ? undefined : Math.round((weight - p) * 100) / 100;
 }
 
 /** A week's average vs the plan: mean of (weight − plan) over the weigh-ins on/after the start. */
-export function weekPlanDiff(plan: WeightPlan, entries: Array<{ date: string; weight: number }>): number | undefined {
-  const d = entries.map((e) => planDiff(plan, e.weight, e.date)).filter((x): x is number => x != null);
+export function weekPlanDiff(plan: WeightPlan, entries: Array<{ date: string; weight: number }>, creatine?: CreatinePlan): number | undefined {
+  const d = entries.map((e) => planDiff(plan, e.weight, e.date, creatine)).filter((x): x is number => x != null);
   return d.length ? Math.round((d.reduce((a, b) => a + b, 0) / d.length) * 100) / 100 : undefined;
 }
 

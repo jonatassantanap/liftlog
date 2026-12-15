@@ -31,3 +31,28 @@ describe('weight plan', () => {
     expect(planIsOnTrack(gain, -0.3)).toBe(false);
   });
 });
+
+import { creatineEstimate, creatineWater, type CreatinePlan } from '../lib/creatine';
+
+describe('creatine water', () => {
+  it('scales with fat-free mass from the last body fat %', () => {
+    // 90 kg at 25% fat → 67.5 kg lean → 1.4% ≈ 0.9 kg (range 0.7–1.4)
+    expect(creatineEstimate(90, 25)).toEqual({ ffm: 67.5, expected: 0.9, low: 0.7, high: 1.4 });
+    // no body fat logged → assumes 20%
+    expect(creatineEstimate(90).ffm).toBe(72);
+  });
+  const c: CreatinePlan = { start: '2026-12-16', loading: false, expected: 0.84, low: 0.6, high: 1.2, weight: 90, bodyFat: 25 };
+  it('ramps up over ~4 weeks (1 week with loading)', () => {
+    expect(creatineWater(c, '2026-12-15')).toBe(0);
+    expect(creatineWater(c, '2026-12-22')).toBeCloseTo(0.21); // 16th–22nd = 7 of 28 days
+    expect(creatineWater(c, '2027-02-01')).toBeCloseTo(0.84);
+    expect(creatineWater({ ...c, loading: true }, '2026-12-22')).toBeCloseTo(0.84);
+  });
+  it('the weight plan adds the expected water, so it does not count as "above"', () => {
+    const p = { ...plan, start: '2026-12-06' };
+    // 28+ days after starting creatine: plan line is 0.84 higher
+    const date = '2027-01-20';
+    expect(projectedWeight(p, date, c)! - projectedWeight(p, date)!).toBeCloseTo(0.84);
+    expect(planDiff(p, projectedWeight(p, date)! + 0.84, date, c)).toBe(0);
+  });
+});

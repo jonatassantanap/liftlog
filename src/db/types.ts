@@ -414,4 +414,6 @@ export interface Settings {
   nutrition: NutritionSettings;
   /** Programmed weight change shown in Corpo (owner asked). Unset = off. */
   weightPlan?: { start: string; startWeight: number; weeklyChange: number };
+  /** "Comecei creatina": expected water gain, frozen at the start (lib/creatine.ts). */
+  creatine?: { start: string; loading: boolean; expected: number; low: number; high: number; weight: number; bodyFat?: number };
 }

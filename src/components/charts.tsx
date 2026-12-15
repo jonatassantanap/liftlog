@@ -5,6 +5,7 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
+  ReferenceLine,
   ResponsiveContainer,
   Scatter,
   Tooltip,
@@ -136,7 +137,20 @@ export function Bars({
 }
 
 /** Bodyweight: raw weigh-ins as dots + the Sunday–Saturday week average as a stepped line (shape + colour + legend). */
-export function WeightTrend({ data, unit, withPlan }: { data: Array<{ t: number; weight: number; avg: number; plan?: number }>; unit: string; withPlan?: boolean }) {
+export function WeightTrend({
+  data,
+  unit,
+  withPlan,
+  planLabel = 'Plano',
+  marker,
+}: {
+  data: Array<{ t: number; weight: number; avg: number; plan?: number }>;
+  unit: string;
+  withPlan?: boolean;
+  planLabel?: string;
+  /** A dated event drawn as a vertical line (e.g. creatine start). */
+  marker?: { t: number; label: string };
+}) {
   const last = data[data.length - 1];
   return (
     <div>
@@ -149,7 +163,7 @@ export function WeightTrend({ data, unit, withPlan }: { data: Array<{ t: number;
         </span>
         {withPlan && (
           <span className="flex items-center gap-1.5">
-            <span className="w-4 border-t-2 border-dashed" style={{ borderColor: PLAN }} /> Plano
+            <span className="w-4 border-t-2 border-dashed" style={{ borderColor: PLAN }} /> {planLabel}
           </span>
         )}
       </div>
@@ -175,6 +189,15 @@ export function WeightTrend({ data, unit, withPlan }: { data: Array<{ t: number;
               ) : null
             }
           />
+          {marker && (
+            <ReferenceLine
+              x={marker.t}
+              stroke={AXIS}
+              strokeDasharray="2 3"
+              ifOverflow="extendDomain"
+              label={{ value: marker.label, position: 'insideTopLeft', fill: '#e4e4e7', fontSize: 11 }}
+            />
+          )}
           {withPlan && <Line dataKey="plan" type="linear" stroke={PLAN} strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} connectNulls isAnimationActive={false} />}
           <Scatter dataKey="weight" fill={SERIES.secondary} shape={(p: { cx?: number; cy?: number }) => <circle cx={p.cx} cy={p.cy} r={4} fill={SERIES.secondary} stroke={SURFACE} strokeWidth={2} />} isAnimationActive={false} />
           <Line
