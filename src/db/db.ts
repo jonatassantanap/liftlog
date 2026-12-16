@@ -1,4 +1,4 @@
-import { missingStarterFoods } from './starterFoods';
+import { STARTER_FOODS_V8, missingStarterFoods } from './starterFoods';
 import Dexie, { type EntityTable } from 'dexie';
 import { seedExercises } from './seed';
 import { uid } from '../lib/id';
@@ -108,6 +108,12 @@ export class LiftLogDB extends Dexie {
     this.version(7).upgrade(async (tx) => {
       const names = (await tx.table('foods').toArray()).map((f: { name: string }) => f.name);
       await tx.table('foods').bulkAdd(missingStarterFoods(names, Date.now()));
+    });
+
+    // v8: Pilsen and IPA beer per 100 ml (owner asked).
+    this.version(8).upgrade(async (tx) => {
+      const names = (await tx.table('foods').toArray()).map((f: { name: string }) => f.name);
+      await tx.table('foods').bulkAdd(missingStarterFoods(names, Date.now(), STARTER_FOODS_V8, 'v8'));
     });
 
     this.on('populate', (tx) => {
