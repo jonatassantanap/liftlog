@@ -454,6 +454,11 @@ function BackupSection() {
         <Toggle label="Incluir fotos" checked={includePhotos} onChange={setIncludePhotos} />
         <Toggle label="Incluir chave de API" checked={includeKey} onChange={setIncludeKey} />
         <Toggle label="Oferecer backup após cada treino" checked={s.backupAfterWorkout} onChange={(v) => updateSettings({ backupAfterWorkout: v })} />
+        <Toggle
+          label="Backup do dia na primeira anotação (peso, treino ou refeição)"
+          checked={s.dailyBackup !== false}
+          onChange={(v) => updateSettings({ dailyBackup: v })}
+        />
       </div>
       <p className="text-xs text-muted">
         Último backup: {s.lastBackupAt ? new Date(s.lastBackupAt).toLocaleString('pt-BR') : 'nunca'}. No iPhone, escolha <b>Salvar em Arquivos → iCloud Drive</b> para a
@@ -631,7 +636,7 @@ function DriveSection() {
         depois disso, o backup passa pelo Google de novo (um pulo rápido, já que você autorizou). O app guarda lá os 30 backups mais recentes.
       </p>
       {s.googleClientId && (
-        <Toggle label="Backup automático no Drive após os treinos (quando conectado)" checked={s.driveAutoBackup} onChange={(v) => updateSettings({ driveAutoBackup: v })} />
+        <Toggle label="Backup automático no Drive (após os treinos e na primeira anotação do dia, quando conectado)" checked={s.driveAutoBackup} onChange={(v) => updateSettings({ driveAutoBackup: v })} />
       )}
     </Section>
   );

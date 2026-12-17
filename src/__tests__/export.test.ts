@@ -4,7 +4,7 @@ import { db } from '../db/db';
 import { exportAllCsvZip } from '../db/exportAll';
 import { syncClosures, updateNutrition } from '../db/nutritionStore';
 import { parseIsoDate } from '../lib/stats';
-import { weeklyBackupDue } from '../lib/weeks';
+import { dailyBackupDue, weeklyBackupDue } from '../lib/weeks';
 import { crc32, makeZip } from '../lib/zip';
 
 describe('zip', () => {
@@ -50,5 +50,11 @@ describe('weekly backup reminder', () => {
     expect(weeklyBackupDue(at('2026-12-13', 9), at('2026-12-19', 23))).toBe(false); // still fine Saturday night
     expect(weeklyBackupDue(at('2026-12-13', 9), at('2026-12-20', 0.1))).toBe(true); // next Sunday
     expect(weeklyBackupDue(undefined, at('2026-12-15'))).toBe(true); // never backed up
+  });
+
+  it('daily: due from midnight until a backup is made that day', () => {
+    expect(dailyBackupDue(at('2026-12-16', 23), at('2026-12-17', 0.1))).toBe(true);
+    expect(dailyBackupDue(at('2026-12-17', 7), at('2026-12-17', 22))).toBe(false);
+    expect(dailyBackupDue(undefined, at('2026-12-17'))).toBe(true);
   });
 });

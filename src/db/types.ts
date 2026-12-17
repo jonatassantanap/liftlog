@@ -404,6 +404,8 @@ export interface Settings {
   restTimerBackground?: boolean;
   /** Offer a backup after each finished workout. */
   backupAfterWorkout: boolean;
+  /** Back up on the first log of each day (silent on Google Drive when signed in). Undefined = on. */
+  dailyBackup?: boolean;
   lastBackupAt?: number;
   /** OAuth client ID the owner created in Google Cloud (not a secret). */
   googleClientId?: string;

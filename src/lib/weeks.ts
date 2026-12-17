@@ -82,6 +82,11 @@ export function weeklyBackupDue(lastBackupAt: number | undefined, now: number): 
   return (lastBackupAt ?? 0) < sundayStartMs(now);
 }
 
+/** Owner's daily rule: the first thing logged on a day triggers a backup, unless one was already made that day. */
+export function dailyBackupDue(lastBackupAt: number | undefined, now: number): boolean {
+  return (lastBackupAt ?? 0) < parseIsoDate(isoDate(now));
+}
+
 // ---------------------------------------------------------------- programmed weight change
 
 export interface WeightPlan {
