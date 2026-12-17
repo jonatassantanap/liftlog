@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSettings } from '../db/hooks';
-import { restAudioPlaying, startRestAudio, stopRestAudio } from './restAudio';
+import { isAndroid, playShortChime, prepareShortChime, restAudioPlaying, startRestAudio, stopRestAudio } from './restAudio';
 
 interface TimerState {
   endAt: number;
@@ -140,7 +140,11 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   const prefs = useRef(settings);
   prefs.current = settings;
 
-  const bgSound = () => prefs.current.restTimerSound && prefs.current.restTimerBackground !== false;
+  /** Long background track: iPhone (default on), Android only if asked (it pauses the music). */
+  const bgSound = () =>
+    prefs.current.restTimerSound && (isAndroid() ? prefs.current.restTimerTrackAndroid === true : prefs.current.restTimerBackground !== false);
+  /** Android without the track: a short beep that only ducks the music. */
+  const shortSound = () => prefs.current.restTimerSound && isAndroid() && !bgSound();
 
   const set = useCallback((s: TimerState | null) => {
     fired.current = false;
@@ -160,7 +164,9 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     if (!state || fired.current || now < state.endAt) return;
     fired.current = true;
     // The background track beeps by itself; only beep here when it isn't playing.
-    if (prefs.current.restTimerSound && !restAudioPlaying()) playChime();
+    if (prefs.current.restTimerSound && !restAudioPlaying()) {
+      if (!(shortSound() && playShortChime())) playChime();
+    }
     if (prefs.current.restTimerVibrate) navigator.vibrate?.([300, 120, 300]);
     if (document.visibilityState === 'hidden') void notify('Descanso acabou', state.label ? `Próximo: ${state.label}` : 'Hora da próxima série');
     const t = setTimeout(() => set(null), 2500);
@@ -176,6 +182,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
         if (seconds <= 0) return;
         const endAt = Date.now() + seconds * 1000;
         if (bgSound()) startRestAudio(endAt, label);
+        else if (shortSound()) prepareShortChime();
         set({ endAt, total: seconds, label });
       },
       adjust: (d) => {

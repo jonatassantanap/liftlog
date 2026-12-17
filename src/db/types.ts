@@ -402,6 +402,11 @@ export interface Settings {
   restTimerVibrate: boolean;
   /** Play the rest as one audio track so the beep also sounds with the app in the background (iPhone). Pauses other apps' music. Default on. */
   restTimerBackground?: boolean;
+  /**
+   * Android: use that long track too (keeps the page awake, but pauses the music). Default off: on
+   * Android the end-of-rest beep is a short clip (<5 s), which only ducks the music for a moment.
+   */
+  restTimerTrackAndroid?: boolean;
   /** Offer a backup after each finished workout. */
   backupAfterWorkout: boolean;
   /** Back up on the first log of each day (silent on Google Drive when signed in). Undefined = on. */

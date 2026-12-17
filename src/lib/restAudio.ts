@@ -1,9 +1,10 @@
 /**
- * Background rest alarm (Android and iPhone). Phones pause or throttle a web app's JavaScript in the
- * background, so a beep scheduled by code may never play. On Android the playing track also keeps
- * the page awake, so the end-of-rest notification and its vibration fire on time. Audio that is already playing keeps going, though: when the
- * rest starts (a tap), we play ONE audio track = silence for the rest time + the beeps at the end.
- * Trade-off: like any long audio playback, it pauses music from other apps (audio focus).
+ * Background rest alarm. iPhone pauses a web app's JavaScript in the background, so a beep scheduled
+ * by code may never play. Audio that is already playing keeps going, though: when the rest starts
+ * (a tap), we play ONE audio track = silence for the rest time + the beeps at the end.
+ * Trade-off: like any long audio playback, it pauses music from other apps (audio focus). So on
+ * Android (owner's phone; the owner asked not to pause their music) the default is a short clip at
+ * the end instead, plus the notification; the long track there is opt-in (`restTimerTrackAndroid`).
  */
 
 const RATE = 11025; // 8-bit mono: ~11 KB per second of rest (2 min ≈ 1.3 MB)
@@ -49,6 +50,35 @@ export function restClipWav(silenceSec: number): Uint8Array {
     }
   }
   return buf;
+}
+
+export const isAndroid = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+
+/**
+ * Short end-of-rest beep (Android). Chromium treats media shorter than 5 s as a "transient" sound:
+ * it asks Android for focus that only lowers (ducks) other apps' music for a moment instead of
+ * pausing it, unlike the long track above. Prepared during a tap so it may play later, even with
+ * the app in the background.
+ */
+let shortEl: HTMLAudioElement | null = null;
+export function prepareShortChime() {
+  try {
+    if (shortEl) return;
+    shortEl = new Audio(URL.createObjectURL(new Blob([restClipWav(0) as BlobPart], { type: 'audio/wav' })));
+    shortEl.preload = 'auto';
+  } catch {
+    shortEl = null;
+  }
+}
+export function playShortChime(): boolean {
+  if (!shortEl) return false;
+  try {
+    shortEl.currentTime = 0;
+    void shortEl.play().catch(() => {});
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 let el: HTMLAudioElement | null = null;

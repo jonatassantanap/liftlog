@@ -1,4 +1,5 @@
 import { disconnect as driveDisconnect, redirectUri as driveRedirectUri, startAuth as startDriveAuth, validToken } from '../lib/googleDrive';
+import { isAndroid } from '../lib/restAudio';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
 import { listImports, recomputePRs, undoImport } from '../lib/historyStore';
@@ -131,11 +132,29 @@ export default function SettingsPage() {
           </div>
           {s.restTimerSound && (
             <div className="space-y-1">
-              <Toggle label="Tocar também com o app em segundo plano" checked={s.restTimerBackground !== false} onChange={(v) => set({ restTimerBackground: v })} />
-              <p className="text-xs text-muted">
-                O celular pausa ou desacelera o app quando você sai dele. Ligado, o descanso vira uma faixa de áudio (silêncio + bipes no fim) que o celular continua tocando com o app fechado ou a tela bloqueada. No Android, isso também mantém o app acordado para a notificação de fim do descanso (com vibração) chegar na hora.
-                Efeito colateral: como qualquer áudio, ela pausa a música de outros apps (Spotify etc.) durante o descanso. O som sai pelo volume de mídia, não pelo da campainha.
-              </p>
+              {isAndroid() ? (
+                <>
+                  <Toggle
+                    label="Garantir o bipe com a tela bloqueada (pausa a música)"
+                    checked={s.restTimerTrackAndroid === true}
+                    onChange={(v) => set({ restTimerTrackAndroid: v })}
+                  />
+                  <p className="text-xs text-muted">
+                    Desligado (padrão): no fim do descanso toca um bipe curto, que só abaixa a sua música por um instante, sem pausar; com o app em segundo plano, chega também a
+                    notificação. Ligado: o descanso vira uma faixa de áudio que mantém o app acordado mesmo com a tela bloqueada, mas pausa a música (Spotify etc.). Use só se o
+                    bipe falhar com a tela bloqueada.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Toggle label="Tocar também com o app em segundo plano" checked={s.restTimerBackground !== false} onChange={(v) => set({ restTimerBackground: v })} />
+                  <p className="text-xs text-muted">
+                    O iPhone pausa o app quando você sai dele. Ligado, o descanso vira uma faixa de áudio (silêncio + bipes no fim) que o celular continua tocando com o app
+                    fechado ou a tela bloqueada. Efeito colateral: como qualquer áudio, ela pausa a música de outros apps (Spotify etc.) durante o descanso. O som sai pelo volume
+                    de mídia, não pelo da campainha.
+                  </p>
+                </>
+              )}
             </div>
           )}
         </Section>
