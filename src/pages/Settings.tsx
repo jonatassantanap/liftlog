@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Field, IconButton, Input, NumberInput, PageHeader, Section, Segmented, Select, Toggle, cx } from '../components/ui';
 import { downloadBackup, importBackup } from '../db/backup';
 import { SpreadsheetButton } from '../components/ExportButtons';
+import { BackupButton } from '../components/BackupButton';
 import { db, updateSettings } from '../db/db';
 import { useSettings } from '../db/hooks';
 import type { Settings, WarmupTemplate, WeightUnit } from '../db/types';
@@ -433,9 +434,10 @@ function BackupSection() {
 
   return (
     <Section title="Dados e backup">
+      {s.googleClientId && <BackupButton label="Fazer backup no Google Drive agora" />}
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="primary" disabled={busy} onClick={onExport}>
-          <Download size={18} /> Fazer backup agora
+        <Button variant={s.googleClientId ? 'secondary' : 'primary'} disabled={busy} onClick={onExport}>
+          <Download size={18} /> {s.googleClientId ? 'Baixar arquivo' : 'Fazer backup agora'}
         </Button>
         <Button disabled={busy} onClick={() => fileRef.current?.click()}>
           <Upload size={18} /> Importar JSON
@@ -630,6 +632,7 @@ function DriveSection() {
           </Button>
         )}
       </div>
+      {s.googleClientId && <BackupButton label="Fazer backup no Google Drive agora" />}
       <p className="text-xs text-muted">
         {connected ? 'Conectado.' : s.googleClientId ? 'Não conectado agora. O próximo backup passa pelo Google antes.' : ''}{' '}
         Último backup no Drive: {s.lastDriveBackupAt ? new Date(s.lastDriveBackupAt).toLocaleString('pt-BR') : 'nunca'}. O login no Google dura cerca de uma hora;
