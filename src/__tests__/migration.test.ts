@@ -56,7 +56,7 @@ it('v7 adds the starter foods once, keeping foods already saved with the same na
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods).toHaveLength(7); // 5 foods (v7) + 2 beers (v8)
+  expect(foods).toHaveLength(8); // 5 foods (v7) + 2 beers (v8) + popcorn (v9)
   expect(foods.find((f) => f.id === 'mine')!.portion).toBe('1 sachê');
   const req = foods.find((f) => f.name === 'Requeijão cremoso')!;
   expect(req.protein * 4 + req.carbs * 4 + req.fat * 9).toBeCloseTo(79.2, 0);
@@ -76,5 +76,19 @@ it('v8 adds Pilsen and IPA per 100 ml, alcohol counted at 7 kcal/g', async () =>
   const kcal = (b: (typeof beers)[number]) => 4 * b.protein + 4 * b.carbs + 9 * b.fat + 7 * b.alcohol;
   expect(kcal(beers.find((b) => b.name === 'Cerveja Pilsen')!)).toBeCloseTo(41, 0);
   expect(kcal(beers.find((b) => b.name === 'Cerveja IPA')!)).toBeCloseTo(56, 0);
+  db.close();
+});
+
+it('v9 adds the caramel popcorn per 100 g', async () => {
+  const name = 'liftlog-migration-v9';
+  const v8 = new Dexie(name);
+  v8.version(8).stores({ settings: 'id', foods: 'id, name, favorite' });
+  await v8.open();
+  v8.close();
+  const db = new LiftLogDB(name);
+  await db.open();
+  const p = (await db.foods.toArray()).find((f) => f.name === 'Pipoca caramelizada Pipoka')!;
+  expect(p.portion).toBe('100 g');
+  expect(4 * p.protein + 4 * p.carbs + 9 * p.fat).toBeCloseTo(241.1, 1);
   db.close();
 });

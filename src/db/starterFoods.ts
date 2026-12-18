@@ -28,6 +28,11 @@ export const STARTER_FOODS_V8: StarterFood[] = [
   { name: 'Cerveja IPA', portion: '100 ml', protein: 0.6, carbs: 4.5, fat: 0, alcohol: 5.1 },
 ];
 
+/** Owner's label values per 100 g (v9); logged in fractions (30 g = 0,3). Fat read as 1,1 g. */
+export const STARTER_FOODS_V9: StarterFood[] = [
+  { name: 'Pipoca caramelizada Pipoka', portion: '100 g', protein: 0.8, carbs: 57, fat: 1.1, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
