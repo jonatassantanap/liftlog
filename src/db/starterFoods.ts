@@ -33,6 +33,25 @@ export const STARTER_FOODS_V9: StarterFood[] = [
   { name: 'Pipoca caramelizada Pipoka', portion: '100 g', protein: 0.8, carbs: 57, fat: 1.1, alcohol: 0 },
 ];
 
+/**
+ * Kids' party classics per unit (v10), owner asked. Party-size typical values from TACO per 100 g
+ * scaled to the usual unit weight (salgadinho ≈ 20–25 g, docinho ≈ 15 g); homemade varies ±20%.
+ */
+export const STARTER_FOODS_V10: StarterFood[] = [
+  { name: 'Mini hambúrguer (festa)', portion: '1 unidade (≈ 40 g)', protein: 5, carbs: 12, fat: 4.5, alcohol: 0 },
+  { name: 'Coxinha (festa)', portion: '1 unidade (≈ 25 g)', protein: 2.4, carbs: 8.6, fat: 3, alcohol: 0 },
+  { name: 'Bolinha de queijo (festa)', portion: '1 unidade (≈ 20 g)', protein: 1.6, carbs: 6, fat: 4, alcohol: 0 },
+  { name: 'Empadinha (festa)', portion: '1 unidade (≈ 25 g)', protein: 1.8, carbs: 8.8, fat: 5.8, alcohol: 0 },
+  { name: 'Risole (festa)', portion: '1 unidade (≈ 25 g)', protein: 2, carbs: 7.5, fat: 3.5, alcohol: 0 },
+  { name: 'Quibe (festa)', portion: '1 unidade (≈ 25 g)', protein: 3, carbs: 5, fat: 3.3, alcohol: 0 },
+  { name: 'Brigadeiro', portion: '1 unidade (≈ 15 g)', protein: 0.6, carbs: 9.5, fat: 2.3, alcohol: 0 },
+  { name: 'Beijinho', portion: '1 unidade (≈ 15 g)', protein: 0.6, carbs: 9, fat: 2.5, alcohol: 0 },
+  { name: 'Cajuzinho', portion: '1 unidade (≈ 15 g)', protein: 1.3, carbs: 8, fat: 3.2, alcohol: 0 },
+  { name: 'Docinho de festa (outros)', portion: '1 unidade (≈ 15 g)', protein: 0.7, carbs: 9.5, fat: 2.2, alcohol: 0 },
+  { name: 'Bolo de aniversário', portion: '1 fatia (≈ 100 g)', protein: 4, carbs: 50, fat: 15, alcohol: 0 },
+  { name: 'Refrigerante', portion: '100 ml', protein: 0, carbs: 10.6, fat: 0, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
