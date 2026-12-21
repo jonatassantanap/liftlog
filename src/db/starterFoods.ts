@@ -60,6 +60,24 @@ export const STARTER_FOODS_V11: StarterFood[] = [
   { name: 'Macarrão alho e óleo 100g', portion: '100 g (cozido, pronto)', protein: 5.9, carbs: 32, fat: 6, alcohol: 0 },
 ];
 
+/**
+ * Owner's foods from screenshots of another tracking app (v12). Converted to 100 g from the shown
+ * serving (recipes: whole-recipe totals ÷ recipe weight); the chicken wing drumette stays per unit.
+ */
+export const STARTER_FOODS_V12: StarterFood[] = [
+  { name: 'Coxinha da asa (unidade)', portion: '1 unidade (35 g)', protein: 9.5, carbs: 0, fat: 3.5, alcohol: 0 },
+  { name: 'Frango curry 100g', portion: '100 g', protein: 27.4, carbs: 5.1, fat: 7.9, alcohol: 0 },
+  { name: 'Acém na pressão 100g', portion: '100 g', protein: 22.7, carbs: 1.1, fat: 12.5, alcohol: 0 },
+  { name: 'Taco chicken 100g', portion: '100 g', protein: 20.5, carbs: 1.6, fat: 4, alcohol: 0 },
+  { name: 'Shakshuka 100g', portion: '100 g', protein: 5.9, carbs: 4.6, fat: 3.9, alcohol: 0 },
+  { name: 'Iogurte Salubi morango 100g', portion: '100 g', protein: 2.9, carbs: 11.5, fat: 3.8, alcohol: 0 },
+  { name: 'Molho bolonhesa 100g', portion: '100 g', protein: 19.6, carbs: 1, fat: 12.5, alcohol: 0 },
+  { name: 'Lagarto na pressão 100g', portion: '100 g', protein: 22.4, carbs: 2.8, fat: 5.6, alcohol: 0 },
+  { name: "Jardineira de legumes Member's Mark 100g", portion: '100 g', protein: 2.4, carbs: 12.3, fat: 0, alcohol: 0 },
+  { name: "Pipoca de chocolate Member's Mark 100g", portion: '100 g', protein: 2.9, carbs: 76.8, fat: 14.3, alcohol: 0 },
+  { name: 'Queijo Santo Casamenteiro 100g', portion: '100 g', protein: 12, carbs: 2.3, fat: 33, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
