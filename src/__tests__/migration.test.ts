@@ -56,7 +56,7 @@ it('v7 adds the starter foods once, keeping foods already saved with the same na
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods).toHaveLength(20); // 5 foods (v7) + 2 beers (v8) + popcorn (v9) + 12 party foods (v10)
+  expect(foods).toHaveLength(21); // 5 foods (v7) + 2 beers (v8) + popcorn (v9) + 12 party foods (v10) + pasta (v11)
   expect(foods.find((f) => f.id === 'mine')!.portion).toBe('1 sachê');
   const req = foods.find((f) => f.name === 'Requeijão cremoso')!;
   expect(req.protein * 4 + req.carbs * 4 + req.fat * 9).toBeCloseTo(79.2, 0);
@@ -106,9 +106,10 @@ it('v10 adds kids-party foods per unit, with plausible kcal', async () => {
     const f = foods.find((x) => x.name === n)!;
     return 4 * f.protein + 4 * f.carbs + 9 * f.fat;
   };
-  expect(foods).toHaveLength(12);
+  expect(foods).toHaveLength(13); // + pasta (v11)
   expect(kcal('Coxinha (festa)')).toBeCloseTo(71, 0);
   expect(kcal('Brigadeiro')).toBeCloseTo(61, 0);
   expect(kcal('Mini hambúrguer (festa)')).toBeCloseTo(108.5, 0);
+  expect(kcal('Macarrão alho e óleo 100g')).toBeCloseTo(205.6, 0);
   db.close();
 });

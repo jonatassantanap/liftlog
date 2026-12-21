@@ -52,6 +52,14 @@ export const STARTER_FOODS_V10: StarterFood[] = [
   { name: 'Refrigerante', portion: '100 ml', protein: 0, carbs: 10.6, fat: 0, alcohol: 0 },
 ];
 
+/**
+ * Owner asked (v11): ready-to-eat garlic-and-oil pasta, normal oil/garlic, per 100 g cooked. Cooked
+ * spaghetti (USDA: 5.8 P, 30.9 C, 0.9 G) + ~5 g olive oil + ~3 g garlic per 100 g ≈ 206 kcal.
+ */
+export const STARTER_FOODS_V11: StarterFood[] = [
+  { name: 'Macarrão alho e óleo 100g', portion: '100 g (cozido, pronto)', protein: 5.9, carbs: 32, fat: 6, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
