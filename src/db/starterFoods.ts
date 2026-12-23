@@ -78,6 +78,14 @@ export const STARTER_FOODS_V12: StarterFood[] = [
   { name: 'Queijo Santo Casamenteiro 100g', portion: '100 g', protein: 12, carbs: 2.3, fat: 33, alcohol: 0 },
 ];
 
+/**
+ * Owner's sandwich (v13), whole-sandwich totals from a screenshot. The source says ~235 kcal; the
+ * app shows 227 because kcal always comes from the macros (4/4/9).
+ */
+export const STARTER_FOODS_V13: StarterFood[] = [
+  { name: 'Sanduíche', portion: '1 unidade', protein: 16.2, carbs: 24.6, fat: 7.1, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));

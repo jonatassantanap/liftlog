@@ -56,7 +56,7 @@ it('v7 adds the starter foods once, keeping foods already saved with the same na
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods).toHaveLength(32); // 5 (v7) + 2 beers (v8) + popcorn (v9) + 12 party (v10) + pasta (v11) + 11 (v12)
+  expect(foods).toHaveLength(33); // 5 (v7) + 2 beers (v8) + popcorn (v9) + 12 party (v10) + pasta (v11) + 11 (v12) + sandwich (v13)
   expect(foods.find((f) => f.id === 'mine')!.portion).toBe('1 sachê');
   const req = foods.find((f) => f.name === 'Requeijão cremoso')!;
   expect(req.protein * 4 + req.carbs * 4 + req.fat * 9).toBeCloseTo(79.2, 0);
@@ -106,7 +106,7 @@ it('v10 adds kids-party foods per unit, with plausible kcal', async () => {
     const f = foods.find((x) => x.name === n)!;
     return 4 * f.protein + 4 * f.carbs + 9 * f.fat;
   };
-  expect(foods).toHaveLength(24); // + pasta (v11) + 11 foods (v12)
+  expect(foods).toHaveLength(25); // + pasta (v11) + 11 foods (v12) + sandwich (v13)
   expect(kcal('Coxinha (festa)')).toBeCloseTo(71, 0);
   expect(kcal('Brigadeiro')).toBeCloseTo(61, 0);
   expect(kcal('Mini hambúrguer (festa)')).toBeCloseTo(108.5, 0);
@@ -115,5 +115,6 @@ it('v10 adds kids-party foods per unit, with plausible kcal', async () => {
   expect(kcal('Frango curry 100g') / 100).toBeCloseTo(4220 / 2098, 1);
   expect(kcal('Shakshuka 100g') / 100).toBeCloseTo(1753 / 2255, 1);
   expect(kcal('Acém na pressão 100g')).toBeCloseTo(207.7, 0);
+  expect(kcal('Sanduíche')).toBeCloseTo(227.1, 1);
   db.close();
 });
