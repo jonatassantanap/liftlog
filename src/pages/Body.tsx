@@ -12,7 +12,7 @@ import type { PhotoPose, ProgressPhoto } from '../db/types';
 import { uid } from '../lib/id';
 import { resizeImage, useObjectUrl } from '../lib/images';
 import { DAY, isoDate, parseIsoDate } from '../lib/stats';
-import { addDaysIso, planDiff, planIsOnTrack, projectedWeight, weekLabel, weekPlanDiff, weeklyFatBlocks, weeklyWeightBlocks, type WeightPlan } from '../lib/weeks';
+import { addDaysIso, planIsOnTrack, projectedWeight, weekLabel, weekPlanAt, weeklyFatBlocks, weeklyWeightBlocks, type WeightPlan } from '../lib/weeks';
 import { ASSUMED_BODY_FAT, creatineEstimate, creatineWater, saturationDays, type CreatinePlan } from '../lib/creatine';
 
 const POSES: PhotoPose[] = ['front', 'side', 'back', 'other'];
@@ -201,7 +201,7 @@ function WeightTab() {
                     <span className="w-16 text-right text-muted tabular-nums">{fatWeek.change != null ? fmtSigned(fatWeek.change, 1) : ''}</span>
                   </div>
                 )}
-                {plan && <PlanLine plan={plan} diff={weekPlanDiff(plan, b.entries, creatine)} unit={unit} label="Média vs plano" className="border-b border-line/40 bg-surface-2/30 px-4 py-1.5" />}
+                {plan && <PlanLine plan={plan} week={weekPlanAt(plan, b.entries, b.end, creatine)} unit={unit} label="Média vs plano" className="border-b border-line/40 bg-surface-2/30 px-4 py-1.5" />}
                 <ul className="divide-y divide-line/40">
                   {[...b.entries].reverse().map((e) => (
                     <li key={e.id} className="flex items-center gap-3 px-4 py-1.5">
@@ -219,7 +219,7 @@ function WeightTab() {
                         <span className="block font-semibold tabular-nums">
                           {fmtNum(e.weight, 2)} {unit}
                         </span>
-                        {plan && <PlanBadge plan={plan} diff={planDiff(plan, e.weight, e.date, creatine)} />}
+                        {plan && <PlanBadge plan={plan} diff={weekPlanAt(plan, b.entries, e.date, creatine)?.diff} />}
                       </span>
                       <IconButton
                         label="Excluir pesagem"
@@ -286,19 +286,26 @@ function diffWords(plan: WeightPlan, diff: number, unit = '') {
   return { text: `${fmtKg(diff)}${unit && ` ${unit}`} ${diff < 0 ? 'abaixo' : 'acima'}`, good: planIsOnTrack(plan, diff) };
 }
 
-/** Small "0,30 abaixo" under a weigh-in: actual vs the planned weight on that date. */
+/** Small "média 0,30 abaixo" under a weigh-in: the week's average up to that day vs the plan (not that day's weight). */
 function PlanBadge({ plan, diff }: { plan: WeightPlan; diff: number | undefined }) {
   if (diff == null) return null;
   const w = diffWords(plan, diff);
-  return <span className={cx('block text-[11px] font-semibold tabular-nums', w.good ? 'text-accent' : 'text-orange-400')}>{w.text}</span>;
+  return <span className={cx('block text-[11px] font-semibold tabular-nums', w.good ? 'text-accent' : 'text-orange-400')}>média {w.text}</span>;
 }
 
-function PlanLine({ plan, diff, unit, label, className }: { plan: WeightPlan; diff: number | undefined; unit: string; label: string; className?: string }) {
-  if (diff == null) return null;
-  const w = diffWords(plan, diff, unit);
+function PlanLine({ plan, week, unit, label, detail, className }: { plan: WeightPlan; week: ReturnType<typeof weekPlanAt>; detail?: boolean; unit: string; label: string; className?: string }) {
+  if (!week) return null;
+  const w = diffWords(plan, week.diff, unit);
   return (
     <p className={cx('flex items-baseline gap-2 text-xs', className)}>
-      <span className="flex-1 text-muted">{label}</span>
+      <span className="flex-1 text-muted">
+        {label}
+        {detail && (
+          <span className="block text-[11px] tabular-nums">
+            média {fmtNum(week.avg, 2)} · plano {fmtNum(week.plan, 2)}
+          </span>
+        )}
+      </span>
       <b className={cx('tabular-nums', w.good ? 'text-accent' : 'text-orange-400')}>
         {w.text}
       </b>
@@ -313,14 +320,14 @@ function PlanCard({ plan, creatine, unit, blocks, onEdit }: { plan?: WeightPlan;
         <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-zinc-300">
           <TrendingDown size={16} /> Perda de peso programada
         </h2>
-        <p className="text-sm text-muted">Defina quanto quer perder por semana e a data de início. Cada pesagem e cada semana mostram se você está abaixo ou acima do plano, e quanto.</p>
+        <p className="text-sm text-muted">Defina quanto quer perder por semana e a data de início. A média da semana mostra se você está abaixo ou acima do plano, e quanto.</p>
         <Button variant="primary" className="w-full" onClick={onEdit}>
           <TrendingDown size={18} /> Programar perda de peso
         </Button>
       </Card>
     );
   const today = isoDate(Date.now());
-  const lastClosed = [...blocks].reverse().find((b) => b.closed && weekPlanDiff(plan, b.entries, creatine) != null);
+  const lastClosed = [...blocks].reverse().find((b) => b.closed && weekPlanAt(plan, b.entries, b.end, creatine));
   const current = blocks.find((b) => !b.closed);
   const lossWord = plan.weeklyChange <= 0 ? 'Perda' : 'Ganho';
   return (
@@ -342,11 +349,11 @@ function PlanCard({ plan, creatine, unit, blocks, onEdit }: { plan?: WeightPlan;
           <Pencil size={18} />
         </IconButton>
       </div>
-      {current && <PlanLine plan={plan} diff={weekPlanDiff(plan, current.entries, creatine)} unit={unit} label="Esta semana (parcial)" className="rounded-lg bg-bg px-3 py-2 text-sm" />}
-      {lastClosed && <PlanLine plan={plan} diff={weekPlanDiff(plan, lastClosed.entries, creatine)} unit={unit} label={`Semana de ${weekLabel(lastClosed.start)}`} className="rounded-lg bg-bg px-3 py-2 text-sm" />}
+      {current && <PlanLine plan={plan} week={weekPlanAt(plan, current.entries, today, creatine)} detail unit={unit} label="Esta semana até agora" className="rounded-lg bg-bg px-3 py-2 text-sm" />}
+      {lastClosed && <PlanLine plan={plan} week={weekPlanAt(plan, lastClosed.entries, lastClosed.end, creatine)} detail unit={unit} label={`Semana de ${weekLabel(lastClosed.start)}`} className="rounded-lg bg-bg px-3 py-2 text-sm" />}
       <p className="text-[11px] leading-snug text-zinc-500">
         {plan.weeklyChange <= 0 ? 'Abaixo do plano (verde) = perdendo mais rápido que o previsto; acima (laranja) = mais devagar.' : 'Acima do plano (verde) = ganhando mais rápido que o previsto; abaixo (laranja) = mais devagar.'}{' '}
-        Cada pesagem é comparada com o plano daquele dia; cada semana, pela média das pesagens.
+        A comparação usa sempre a média da semana (domingo até aquele dia), não o peso de um dia só, com a média do plano nos mesmos dias.
         {creatine && ' O plano já soma a água esperada da creatina, então ela não conta como "acima".'}
       </p>
     </Card>

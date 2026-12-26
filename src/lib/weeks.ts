@@ -131,6 +131,24 @@ export function weekPlanDiff(plan: WeightPlan, entries: Array<{ date: string; we
   return d.length ? Math.round((d.reduce((a, b) => a + b, 0) / d.length) * 100) / 100 : undefined;
 }
 
+/**
+ * The week's average as it stood on `date` (weigh-ins of that week up to that day) vs the plan.
+ * Owner's rule: "acima/abaixo" always judges the average, never a single day's weight. `plan` is the
+ * plan's average over the same days, so avg − plan = diff.
+ */
+export function weekPlanAt(
+  plan: WeightPlan,
+  weekEntries: Array<{ date: string; weight: number }>,
+  date: string,
+  creatine?: CreatinePlan,
+): { avg: number; plan: number; diff: number } | undefined {
+  const counted = weekEntries.filter((e) => e.date >= plan.start && e.date <= date);
+  const diff = weekPlanDiff(plan, counted, creatine);
+  if (diff == null) return undefined;
+  const avg = Math.round((counted.reduce((s, e) => s + e.weight, 0) / counted.length) * 100) / 100;
+  return { avg, plan: Math.round((avg - diff) * 100) / 100, diff };
+}
+
 /** Being below the plan is good when losing, above is good when gaining. */
 export function planIsOnTrack(plan: WeightPlan, diff: number): boolean {
   return plan.weeklyChange <= 0 ? diff <= 0.05 : diff >= -0.05;

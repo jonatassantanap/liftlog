@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planDiff, planIsOnTrack, projectedWeight, weekPlanDiff, type WeightPlan } from '../lib/weeks';
+import { planDiff, planIsOnTrack, projectedWeight, weekPlanAt, weekPlanDiff, type WeightPlan } from '../lib/weeks';
 
 const plan: WeightPlan = { start: '2026-12-06', startWeight: 90, weeklyChange: -0.5 };
 
@@ -22,6 +22,18 @@ describe('weight plan', () => {
       { date: '2026-12-13', weight: 89.1 }, // −0,4
     ]);
     expect(d).toBe(-0.1);
+  });
+  it('judges the running week average, not the single day', () => {
+    const flat: WeightPlan = { start: '2026-12-07', startWeight: 90, weeklyChange: 0 };
+    const week = [
+      { date: '2026-12-06', weight: 99 }, // before the start: ignored
+      { date: '2026-12-07', weight: 89 },
+      { date: '2026-12-08', weight: 89.2 },
+      { date: '2026-12-09', weight: 90.6 }, // a high day: +0,6 alone, but the average is still below
+    ];
+    expect(weekPlanAt(flat, week, '2026-12-06')).toBeUndefined();
+    expect(weekPlanAt(flat, week, '2026-12-08')).toEqual({ avg: 89.1, plan: 90, diff: -0.9 });
+    expect(weekPlanAt(flat, week, '2026-12-09')).toEqual({ avg: 89.6, plan: 90, diff: -0.4 });
   });
   it('below is on track when losing, above when gaining', () => {
     expect(planIsOnTrack(plan, -0.3)).toBe(true);
