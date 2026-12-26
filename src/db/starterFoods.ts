@@ -121,6 +121,14 @@ export const STARTER_FOODS_V15: StarterFood[] = [
   { name: 'Ketchup 100g', portion: '100 g', protein: 1.2, carbs: 26, fat: 0, alcohol: 0 },
 ];
 
+/**
+ * Dry table wine per 100 ml (v16), owner asked; a glass of 150 ml = 1,5. 13% ABV × 0.789 ≈ 10.3 g
+ * alcohol, ~83 kcal (red and white are close). Sweet wine ("suave") has much more sugar.
+ */
+export const STARTER_FOODS_V16: StarterFood[] = [
+  { name: 'Vinho seco', portion: '100 ml', protein: 0.1, carbs: 2.6, fat: 0, alcohol: 10.3 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
