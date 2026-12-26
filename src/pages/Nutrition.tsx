@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { SettingsButton } from '../components/BottomNav';
 import { WeeksTab } from '../components/nutrition/Weeks';
 import { MacroBreakdown, Swatch } from '../components/nutrition/MacroBreakdown';
-import { BurnModal, EntryModal, FoodModal, FoodPicker, MacroLine, filterFoods, sortFoods } from '../components/nutrition/forms';
+import { BurnModal, EntryModal, FoodModal, FoodPicker, MacroLine, filterFoods, useFoods } from '../components/nutrition/forms';
 import { addDays, dayRange, fmtDay, relativeDay } from '../components/nutrition/dates';
 import { toast } from '../components/Toast';
 import { Button, Card, Chip, DecimalInput, Field, IconButton, Input, Modal, PageHeader, Section, Segmented, Toggle, cx } from '../components/ui';
@@ -350,12 +350,12 @@ function Stat({ label, value, sub, accent }: { label: string; value: string; sub
 // ---------------------------------------------------------------- saved foods
 
 function FoodsTab({ date }: { date: string }) {
-  const foods = useLiveQuery(() => db.foods.toArray(), []);
+  const foods = useFoods();
   const [q, setQ] = useState('');
   const [onlyFav, setOnlyFav] = useState(false);
   const [editing, setEditing] = useState<null | { food?: Food }>(null);
   const [launching, setLaunching] = useState<Food | null>(null);
-  const list = useMemo(() => filterFoods(sortFoods((foods ?? []).filter((f) => !onlyFav || f.favorite)), q), [foods, q, onlyFav]);
+  const list = useMemo(() => filterFoods((foods ?? []).filter((f) => !onlyFav || f.favorite), q), [foods, q, onlyFav]);
 
   return (
     <>

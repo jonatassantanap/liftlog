@@ -1,6 +1,6 @@
 // Energy balance: intake from the food diary vs. estimated expenditure
 // (manual BMR + lifestyle activity + dynamic TEF + exercise). Pure functions.
-import type { ActivityLevel, BurnEntry, DayClosure, FoodEntry, Macros, NutritionSettings } from '../db/types';
+import type { ActivityLevel, BurnEntry, DayClosure, Food, FoodEntry, Macros, NutritionSettings } from '../db/types';
 import { fmtNum } from './num';
 
 export const MACRO_KEYS = ['protein', 'carbs', 'fat', 'alcohol'] as const;
@@ -217,4 +217,15 @@ export function bankTotal(days: EnergyDay[]): { kcal: number; days: number } {
 export function bankWord(kcal: number): string {
   const r = Math.round(kcal);
   return r === 0 ? 'zerado' : r > 0 ? 'guardadas' : 'acima da meta';
+}
+
+/**
+ * Last logged first, by when the entry was made (not the diary day it went to). Foods never logged
+ * come after: favourites, most used, then name.
+ */
+export function sortFoodsByLastLogged(foods: Food[], entries: Pick<FoodEntry, 'foodId' | 'createdAt'>[]): Food[] {
+  const last = new Map<string, number>();
+  for (const e of entries) if (e.foodId) last.set(e.foodId, Math.max(last.get(e.foodId) ?? 0, e.createdAt));
+  const at = (f: Food) => last.get(f.id) ?? 0;
+  return [...foods].sort((a, b) => at(b) - at(a) || b.favorite - a.favorite || b.usedCount - a.usedCount || a.name.localeCompare(b.name, 'pt-BR'));
 }

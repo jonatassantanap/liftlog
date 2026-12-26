@@ -5,7 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/db';
 import type { BurnEntry, Food, FoodEntry, Macros } from '../../db/types';
 import { uid } from '../../lib/id';
-import { MACRO_KEYS, MACRO_LABEL, macroKcal, scaleMacros, type MacroKey } from '../../lib/nutrition';
+import { MACRO_KEYS, MACRO_LABEL, macroKcal, scaleMacros, sortFoodsByLastLogged, type MacroKey } from '../../lib/nutrition';
 import { fmtNum, parseNum, toField } from '../../lib/num';
 import { fmtDay } from './dates';
 import { Swatch } from './MacroBreakdown';
@@ -45,9 +45,12 @@ function ErrorText({ text }: { text: string }) {
 
 export const normalizeText = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/** Favourites, then most used, then name. */
-export function sortFoods(foods: Food[]): Food[] {
-  return [...foods].sort((a, b) => b.favorite - a.favorite || b.usedCount - a.usedCount || a.name.localeCompare(b.name, 'pt-BR'));
+/** "Meus alimentos", last logged first (undefined while loading). One query, so the list never shows up in another order first. */
+export function useFoods(): Food[] | undefined {
+  return useLiveQuery(async () => {
+    const [foods, entries] = await Promise.all([db.foods.toArray(), db.foodEntries.toArray()]);
+    return sortFoodsByLastLogged(foods, entries);
+  }, []);
 }
 
 export function filterFoods(foods: Food[], q: string): Food[] {
@@ -211,9 +214,9 @@ export function EntryModal({ date, entry, food, onClose, onSaved }: { date: stri
 // ---------------------------------------------------------------- food picker
 
 export function FoodPicker({ onPick, onManual, onClose }: { onPick: (f: Food) => void; onManual: () => void; onClose: () => void }) {
-  const foods = useLiveQuery(() => db.foods.toArray(), []);
+  const foods = useFoods();
   const [q, setQ] = useState('');
-  const list = useMemo(() => filterFoods(sortFoods(foods ?? []), q), [foods, q]);
+  const list = useMemo(() => filterFoods(foods ?? [], q), [foods, q]);
   return (
     <Modal open onClose={onClose} title="Adicionar alimento">
       <div className="space-y-3">

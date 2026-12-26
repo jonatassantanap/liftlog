@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { LiftLogDB, defaultNutrition } from '../db/db';
-import type { FoodEntry } from '../db/types';
+import type { Food, FoodEntry } from '../db/types';
 import {
   activityKcal,
   averageBalance,
@@ -15,6 +15,7 @@ import {
   tefKcal,
   weeklyKg,
   withNutritionDefaults,
+  sortFoodsByLastLogged,
 } from '../lib/nutrition';
 import { fmtNum, fmtSigned, parseNum } from '../lib/num';
 
@@ -150,4 +151,16 @@ it('v5 adds an (off) daily goal to existing energy settings without touching the
   expect(n.bmr).toBe(1820);
   expect(n.goal).toEqual({ enabled: false, mode: 'deficit', kcal: 500 });
   db.close();
+});
+
+it('saved foods: last logged first, never logged after (favourites, then name)', () => {
+  const f = (id: string, over: Partial<Food> = {}): Food => ({ id, name: id, portion: '100 g', protein: 1, carbs: 0, fat: 0, alcohol: 0, favorite: 0, usedCount: 0, createdAt: 0, ...over });
+  const foods = [f('b'), f('a'), f('fav', { favorite: 1 }), f('old', { favorite: 1, usedCount: 9 }), f('recent')];
+  const entries = [
+    { foodId: 'old', createdAt: 20 },
+    { foodId: 'recent', createdAt: 30 },
+    { foodId: 'recent', createdAt: 10 },
+    { createdAt: 99 }, // typed by hand
+  ];
+  expect(sortFoodsByLastLogged(foods, entries).map((x) => x.id)).toEqual(['recent', 'old', 'fav', 'a', 'b']);
 });
