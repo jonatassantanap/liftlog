@@ -85,6 +85,34 @@ describe('progression', () => {
     expect(s.sets.map((x) => x.reps)).toEqual([12, 11, 10]);
     expect(s.sets.every((x) => x.weight === 60)).toBe(true);
   });
+  describe('failed sets', () => {
+    const goal = (rows: SetLog[], min: number, suggested: number[]) => rows.map((l, i) => ({ ...l, targetRepMin: min, suggestedReps: suggested[i] }));
+    const reps = (s: { sets: { reps?: number }[] }) => s.sets.map((x) => x.reps);
+    const failed = goal(logs([[60, 12], [60, 12], [60, 8]]), 12, [12, 12, 12]);
+    it('asks for one more than was done, below the range, in every rule', () => {
+      for (const r of [rule, { type: 'linear' as const, weightIncrement: 2.5 }, { type: 'none' as const }, { type: 'rpe' as const, percentPerRpe: 3 }]) {
+        const s = suggestNext({ rule: r, prescription: presc(3, 12, 12), previous: failed, step: 2.5 });
+        expect(reps(s)).toEqual([12, 12, 9]);
+        expect(s.sets.every((x) => x.weight === 60)).toBe(true);
+        expect(s.reason).toContain('série 3: 8 → 9');
+      }
+    });
+    it('keeps building up week after week, then adds weight', () => {
+      const wk3 = goal(logs([[60, 12], [60, 12], [60, 9]]), 12, [12, 12, 9]);
+      expect(reps(suggestNext({ rule, prescription: presc(3, 12, 12), previous: wk3, step: 2.5 }))).toEqual([12, 12, 10]);
+      const ok = goal(logs([[60, 12], [60, 12], [60, 12]]), 12, [12, 12, 12]);
+      expect(suggestNext({ rule, prescription: presc(3, 12, 12), previous: ok, step: 2.5 }).sets[2]).toEqual({ weight: 62.5, reps: 12 });
+    });
+    it('ignores the miss when today is a higher-rep phase', () => {
+      const p = goal(logs([[60, 4]]), 5, [8]);
+      expect(reps(suggestNext({ rule, prescription: presc(1, 10, 12), previous: p, step: 2.5 }))).toEqual([10]);
+    });
+    it('%1RM: builds up only at the load that failed', () => {
+      const p = presc(3, 12, 12).map((x) => ({ ...x, percent1RM: 60 }));
+      expect(reps(suggestNext({ rule, prescription: p, previous: failed, bestE1rm: 100, step: 2.5 }))).toEqual([12, 12, 9]);
+      expect(reps(suggestNext({ rule, prescription: p, previous: failed, bestE1rm: 90, step: 2.5 }))).toEqual([12, 12, 12]);
+    });
+  });
   it('rpe: lighter when the last session was harder than target', () => {
     const s = suggestNext({
       rule: { type: 'rpe', percentPerRpe: 3 },

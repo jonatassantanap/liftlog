@@ -46,6 +46,7 @@ import {
   uncompleteSet,
   withStats,
 } from '../lib/workout';
+import { repsShort } from '../lib/progression';
 import { PR_LABEL } from '../lib/stats';
 import { parseNum } from '../lib/num';
 
@@ -628,6 +629,7 @@ function SetRow({
   };
 
   const rir = settings.intensityDisplay === 'rir';
+  const short = repsShort(log);
   const target =
     log.type === 'amrap'
       ? `${log.targetRepMin && log.targetRepMin > 1 ? `${log.targetRepMin}+` : 'AMRAP'}${log.targetRpe != null ? ` @${log.targetRpe}` : ''}`
@@ -673,6 +675,8 @@ function SetRow({
           <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-1.5 text-[10px] font-black uppercase text-amber-950" title={log.prFlags.map((f) => PR_LABEL[f]).join(', ')}>
             <Trophy size={10} strokeWidth={3} /> {log.prFlags.includes('e1rm') ? 'Recorde e1RM' : log.prFlags.includes('weight') ? 'Maior carga' : 'Recorde reps'}
           </span>
+        ) : short > 0 ? (
+          <span className="block truncate text-[10px] font-semibold text-amber-400">{short === 1 ? 'faltou 1' : `faltaram ${short}`}</span>
         ) : (
           target && <span className="block truncate text-[10px] text-zinc-500">{target}</span>
         )}
