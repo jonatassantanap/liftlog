@@ -86,6 +86,15 @@ export const STARTER_FOODS_V13: StarterFood[] = [
   { name: 'Sanduíche', portion: '1 unidade', protein: 16.2, carbs: 24.6, fat: 7.1, alcohol: 0 },
 ];
 
+/**
+ * Owner's homemade barbecue (v14), per 100 g of finished sauce. Carbs: 1 L peach nectar 105 g
+ * (21 g/200 ml) + 400 g Heinz barbecue 108 g (~27%) + 200 g honey 168 g (TACO 84%) = 381 g.
+ * Start ≈ 1489 ml / 1640 g; reduced to 65% of the volume = 521 g of water lost → ≈ 1119 g.
+ */
+export const STARTER_FOODS_V14: StarterFood[] = [
+  { name: 'Molho barbecue caseiro 100g', portion: '100 g', protein: 0, carbs: 34, fat: 0, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
