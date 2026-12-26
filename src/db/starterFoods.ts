@@ -95,6 +95,32 @@ export const STARTER_FOODS_V14: StarterFood[] = [
   { name: 'Molho barbecue caseiro 100g', portion: '100 g', protein: 0, carbs: 34, fat: 0, alcohol: 0 },
 ];
 
+/**
+ * Cheeses, cold cuts, breads and ketchup the owner asked for (v15), all per 100 g. Typical values
+ * from labels and food databases; brands vary. The v7 per-slice/spoon versions stay as they are.
+ */
+export const STARTER_FOODS_V15: StarterFood[] = [
+  { name: 'Queijo brie 100g', portion: '100 g', protein: 20.8, carbs: 0.5, fat: 27.7, alcohol: 0 },
+  // TACO.
+  { name: 'Queijo mussarela 100g', portion: '100 g', protein: 22.6, carbs: 3, fat: 25.2, alcohol: 0 },
+  { name: 'Queijo gorgonzola 100g', portion: '100 g', protein: 20, carbs: 1, fat: 30, alcohol: 0 },
+  // Same as v12 (matches the Cruzília listing): only comes back if it had been deleted.
+  { name: 'Queijo Santo Casamenteiro 100g', portion: '100 g', protein: 12, carbs: 2.3, fat: 33, alcohol: 0 },
+  // The cured cold cut (Perdigão copa fatiada), not the raw pork cut (~200 kcal).
+  { name: 'Copa lombo curada fatiada 100g', portion: '100 g', protein: 32, carbs: 0, fat: 25, alcohol: 0 },
+  { name: 'Braseola 100g', portion: '100 g', protein: 32, carbs: 0.5, fat: 2.5, alcohol: 0 },
+  // Seara label, 40 g × 2.5.
+  { name: 'Salame italiano 100g', portion: '100 g', protein: 27.5, carbs: 2, fat: 27.5, alcohol: 0 },
+  // v7 values (40 g) scaled.
+  { name: 'Peito de peru 100g', portion: '100 g', protein: 18, carbs: 1.5, fat: 1.5, alcohol: 0 },
+  // Wickbold white loaf; a slice is ~25 g.
+  { name: 'Pão de forma branco (fatiado) 100g', portion: '100 g (≈ 4 fatias)', protein: 8.3, carbs: 52, fat: 2.3, alcohol: 0 },
+  { name: 'Pão de trigo comercial 100g', portion: '100 g', protein: 10.4, carbs: 49.5, fat: 3.4, alcohol: 0 },
+  // Average of three bakery "pão caseiro" listings (260–293 kcal).
+  { name: 'Pão de trigo caseiro 100g', portion: '100 g', protein: 7.2, carbs: 54.3, fat: 3.5, alcohol: 0 },
+  { name: 'Ketchup 100g', portion: '100 g', protein: 1.2, carbs: 26, fat: 0, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
