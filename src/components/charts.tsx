@@ -136,15 +136,20 @@ export function Bars({
   );
 }
 
-/** Bodyweight: raw weigh-ins as dots + the Sunday–Saturday week average as a stepped line (shape + colour + legend). */
+/** Bodyweight or body fat % (its own chart: never a second axis): raw readings as dots + the Sunday–Saturday week average as a stepped line (shape + colour + legend). */
 export function WeightTrend({
   data,
+  dayLabel = 'Pesagem',
+  title = 'Peso corporal',
   unit,
   withPlan,
   planLabel = 'Plano',
   marker,
 }: {
   data: Array<{ t: number; weight: number; avg: number; plan?: number }>;
+  /** Name of one reading ("Pesagem" / "Medição"). */
+  dayLabel?: string;
+  title?: string;
   unit: string;
   withPlan?: boolean;
   planLabel?: string;
@@ -156,7 +161,7 @@ export function WeightTrend({
     <div>
       <div className="mb-1 flex items-center gap-4 px-1 text-xs text-zinc-300" aria-hidden>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full" style={{ background: SERIES.secondary }} /> Pesagem do dia
+          <span className="h-2.5 w-2.5 rounded-full" style={{ background: SERIES.secondary }} /> {dayLabel} do dia
         </span>
         <span className="flex items-center gap-1.5">
           <span className="h-0.5 w-4 rounded" style={{ background: SERIES.primary }} /> Média da semana (dom–sáb)
@@ -167,7 +172,7 @@ export function WeightTrend({
           </span>
         )}
       </div>
-      <ChartFrame label="Peso corporal com média de cada semana, de domingo a sábado">
+      <ChartFrame label={`${title} com média de cada semana, de domingo a sábado`}>
         <ComposedChart data={data} margin={{ top: 12, right: 44, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke={GRID} />
           <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={fmtShortDate} {...axisProps} minTickGap={24} />
@@ -179,7 +184,7 @@ export function WeightTrend({
                 <TooltipBox
                   title={fmtShortDate(payload[0].payload.t)}
                   rows={[
-                    { label: 'Pesagem', value: `${String(payload[0].payload.weight).replace('.', ',')} ${unit}`, color: SERIES.secondary },
+                    { label: dayLabel, value: `${String(payload[0].payload.weight).replace('.', ',')} ${unit}`, color: SERIES.secondary },
                     { label: 'Média da semana', value: `${payload[0].payload.avg.toFixed(1).replace('.', ',')} ${unit}`, color: SERIES.primary },
                     ...(payload[0].payload.plan != null
                       ? [{ label: 'Plano', value: `${payload[0].payload.plan.toFixed(1).replace('.', ',')} ${unit}`, color: PLAN }]

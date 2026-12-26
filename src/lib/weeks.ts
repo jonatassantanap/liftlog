@@ -69,6 +69,14 @@ export function weeklyWeightBlocks(entries: BodyweightEntry[], today: string): W
   return blocks;
 }
 
+/** Same Sunday–Saturday blocks for body fat: `avg`/`change`/`count` are in % and only count the days it was measured. */
+export function weeklyFatBlocks(entries: BodyweightEntry[], today: string): WeightBlock[] {
+  return weeklyWeightBlocks(
+    entries.flatMap((e) => (e.bodyFat != null ? [{ ...e, weight: e.bodyFat }] : [])),
+    today,
+  );
+}
+
 /** Sunday 00:00 (local) of the week containing `now`. */
 export function sundayStartMs(now: number): number {
   return parseIsoDate(sundayOf(isoDate(now)));

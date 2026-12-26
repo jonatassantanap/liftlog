@@ -12,7 +12,7 @@ import type { PhotoPose, ProgressPhoto } from '../db/types';
 import { uid } from '../lib/id';
 import { resizeImage, useObjectUrl } from '../lib/images';
 import { DAY, isoDate, parseIsoDate } from '../lib/stats';
-import { addDaysIso, planDiff, planIsOnTrack, projectedWeight, weekLabel, weekPlanDiff, weeklyWeightBlocks, type WeightPlan } from '../lib/weeks';
+import { addDaysIso, planDiff, planIsOnTrack, projectedWeight, weekLabel, weekPlanDiff, weeklyFatBlocks, weeklyWeightBlocks, type WeightPlan } from '../lib/weeks';
 import { ASSUMED_BODY_FAT, creatineEstimate, creatineWater, saturationDays, type CreatinePlan } from '../lib/creatine';
 
 const POSES: PhotoPose[] = ['front', 'side', 'back', 'other'];
@@ -75,8 +75,12 @@ function WeightTab() {
       ),
     [blocks, plan, creatine],
   );
+  const fatBlocks = useMemo(() => weeklyFatBlocks(entries ?? [], today), [entries, today]);
+  const fatSeries = useMemo(() => fatBlocks.flatMap((b) => b.entries.map((e) => ({ t: parseIsoDate(e.date), weight: e.weight, avg: b.avg }))), [fatBlocks]);
   const days = RANGES.find((r) => r.key === range)!.days;
-  const shown = series.filter((p) => !Number.isFinite(days) || p.t >= Date.now() - days * DAY);
+  const inRange = (p: { t: number }) => !Number.isFinite(days) || p.t >= Date.now() - days * DAY;
+  const shown = series.filter(inRange);
+  const shownFat = fatSeries.filter(inRange);
   const latest = series[series.length - 1];
   const current = blocks.find((b) => !b.closed);
   const lastClosed = [...blocks].reverse().find((b) => b.closed);
@@ -158,23 +162,27 @@ function WeightTab() {
             />
           </div>
 
+          <div className="flex gap-1.5" role="group" aria-label="Período dos gráficos">
+            {RANGES.map((r) => (
+              <Chip key={r.key} active={range === r.key} onClick={() => setRange(r.key)}>
+                {r.label}
+              </Chip>
+            ))}
+          </div>
           <Card className="space-y-2">
-            <div className="flex gap-1.5">
-              {RANGES.map((r) => (
-                <Chip key={r.key} active={range === r.key} onClick={() => setRange(r.key)}>
-                  {r.label}
-                </Chip>
-              ))}
-            </div>
+            <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-300">Peso ({unit})</h2>
             {shown.length ? <WeightTrend data={shown} unit={unit} withPlan={!!plan} planLabel={creatine && plan ? 'Plano (+ água da creatina)' : 'Plano'} marker={creatine ? { t: parseIsoDate(creatine.start), label: 'Creatina' } : undefined} /> : <p className="py-10 text-center text-sm text-muted">Nenhuma pesagem neste período.</p>}
           </Card>
+          <FatCard blocks={fatBlocks} shown={shownFat} />
 
           <PlanCard plan={plan} creatine={creatine} unit={unit} blocks={blocks} onEdit={() => setPlanOpen(true)} />
           <CreatineCard creatine={creatine} plan={plan} unit={unit} onEdit={() => setCreatineOpen(true)} />
 
           <section className="space-y-2">
             <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-zinc-300">Semanas (domingo a sábado)</h2>
-            {[...blocks].reverse().slice(0, 26).map((b) => (
+            {[...blocks].reverse().slice(0, 26).map((b) => {
+              const fatWeek = fatBlocks.find((f) => f.start === b.start);
+              return (
               <div key={b.start} className="overflow-hidden rounded-2xl border border-line/60 bg-surface">
                 <div className="flex items-baseline gap-2 border-b border-line/50 bg-surface-2/50 px-4 py-2">
                   <span className="min-w-0 flex-1 text-sm font-bold">
@@ -186,6 +194,13 @@ function WeightTab() {
                   </span>
                   <span className="w-16 text-right text-xs text-muted tabular-nums">{b.change != null ? fmtSigned(b.change, 2) : ''}</span>
                 </div>
+                {fatWeek && (
+                  <div className="flex items-baseline gap-2 border-b border-line/40 bg-surface-2/30 px-4 py-1.5 text-xs">
+                    <span className="flex-1 text-muted">Média de gordura</span>
+                    <b className="tabular-nums">{fmtNum(fatWeek.avg, 1)}%</b>
+                    <span className="w-16 text-right text-muted tabular-nums">{fatWeek.change != null ? fmtSigned(fatWeek.change, 1) : ''}</span>
+                  </div>
+                )}
                 {plan && <PlanLine plan={plan} diff={weekPlanDiff(plan, b.entries, creatine)} unit={unit} label="Média vs plano" className="border-b border-line/40 bg-surface-2/30 px-4 py-1.5" />}
                 <ul className="divide-y divide-line/40">
                   {[...b.entries].reverse().map((e) => (
@@ -218,13 +233,47 @@ function WeightTab() {
                   ))}
                 </ul>
               </div>
-            ))}
+              );
+            })}
           </section>
         </>
       )}
       <CreatineModal open={creatineOpen} onClose={() => setCreatineOpen(false)} creatine={creatine} unit={unit} entries={entries ?? []} />
       <PlanModal open={planOpen} onClose={() => setPlanOpen(false)} plan={plan} unit={unit} entries={entries ?? []} blocks={blocks} />
     </>
+  );
+}
+
+// ---------------------------------------------------------------- body fat
+
+/** Body fat % on its own chart, under the weight one and with the same period. */
+function FatCard({ blocks, shown }: { blocks: ReturnType<typeof weeklyFatBlocks>; shown: Array<{ t: number; weight: number; avg: number }> }) {
+  const current = blocks.find((b) => !b.closed);
+  const last = [...blocks].reverse().find((b) => b.closed);
+  return (
+    <Card className="space-y-2">
+      <h2 className="text-sm font-bold uppercase tracking-wide text-zinc-300">Gordura corporal (%)</h2>
+      {!blocks.length ? (
+        <p className="py-6 text-center text-sm text-muted">Preencha “% gordura” ao registrar o peso para ver aqui a média de cada semana.</p>
+      ) : (
+        <>
+          <p className="text-xs text-muted">
+            {current && (
+              <>
+                Esta semana: <b className="text-zinc-200 tabular-nums">{fmtNum(current.avg, 1)}%</b> (parcial, {current.count})
+              </>
+            )}
+            {current && last && ' · '}
+            {last && (
+              <>
+                Semana de {weekLabel(last.start)}: <b className="text-zinc-200 tabular-nums">{fmtNum(last.avg, 1)}%</b>
+              </>
+            )}
+          </p>
+          {shown.length ? <WeightTrend data={shown} unit="%" dayLabel="Medição" title="Percentual de gordura" /> : <p className="py-10 text-center text-sm text-muted">Nenhuma medição de gordura neste período.</p>}
+        </>
+      )}
+    </Card>
   );
 }
 
