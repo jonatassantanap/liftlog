@@ -138,6 +138,14 @@ export const STARTER_FOODS_V17: StarterFood[] = [
   { name: 'Chocotone 100g', portion: '100 g', protein: 7, carbs: 48, fat: 19, alcohol: 0 },
 ];
 
+/**
+ * Owner's tasting menu (v18): 80% of an estimate from another AI chat (65 P / 157 C / 62 G, with
+ * half the karaage). That estimate said 1456 kcal (80% = 1165); the macros (4/4/9) give 1157.
+ */
+export const STARTER_FOODS_V18: StarterFood[] = [
+  { name: 'Menu degustação Izakaya Nankin (80%)', portion: '1 menu (já com 80%)', protein: 52, carbs: 125.6, fat: 49.6, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));

@@ -56,7 +56,7 @@ it('v7 adds the starter foods once, keeping foods already saved with the same na
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods).toHaveLength(48); // 5 (v7) + 2 beers (v8) + popcorn (v9) + 12 party (v10) + pasta (v11) + 11 (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17)
+  expect(foods).toHaveLength(49); // 5 (v7) + 2 beers (v8) + popcorn (v9) + 12 party (v10) + pasta (v11) + 11 (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17) + tasting menu (v18)
   expect(foods.find((f) => f.id === 'mine')!.portion).toBe('1 sachê');
   const req = foods.find((f) => f.name === 'Requeijão cremoso')!;
   expect(req.protein * 4 + req.carbs * 4 + req.fat * 9).toBeCloseTo(79.2, 0);
@@ -106,7 +106,7 @@ it('v10 adds kids-party foods per unit, with plausible kcal', async () => {
     const f = foods.find((x) => x.name === n)!;
     return 4 * f.protein + 4 * f.carbs + 9 * f.fat;
   };
-  expect(foods).toHaveLength(40); // + pasta (v11) + 11 foods (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17)
+  expect(foods).toHaveLength(41); // + pasta (v11) + 11 foods (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17) + tasting menu (v18)
   expect(kcal('Coxinha (festa)')).toBeCloseTo(71, 0);
   expect(kcal('Brigadeiro')).toBeCloseTo(61, 0);
   expect(kcal('Mini hambúrguer (festa)')).toBeCloseTo(108.5, 0);
@@ -148,8 +148,24 @@ it('v17 adds panetone and chocotone per 100 g, keeping foods already saved', asy
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods.map((f) => f.name).sort()).toEqual(['Chocotone 100g', 'panetone 100g']);
+  expect(foods.map((f) => f.name).filter((n) => /tone/i.test(n)).sort()).toEqual(['Chocotone 100g', 'panetone 100g']);
   const c = foods.find((f) => f.name === 'Chocotone 100g')!;
   expect(4 * c.protein + 4 * c.carbs + 9 * c.fat).toBeCloseTo(391, 0);
+  db.close();
+});
+
+it('v18 adds the Izakaya Nankin tasting menu at 80%', async () => {
+  const name = 'liftlog-migration-v18';
+  const v17 = new Dexie(name);
+  v17.version(17).stores({ settings: 'id', foods: 'id, name, favorite' });
+  await v17.open();
+  v17.close();
+  const db = new LiftLogDB(name);
+  await db.open();
+  const foods = await db.foods.toArray();
+  expect(foods).toHaveLength(1);
+  const m = foods[0];
+  expect(m.name).toBe('Menu degustação Izakaya Nankin (80%)');
+  expect(4 * m.protein + 4 * m.carbs + 9 * m.fat).toBeCloseTo(1156.8, 1);
   db.close();
 });
