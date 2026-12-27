@@ -129,6 +129,15 @@ export const STARTER_FOODS_V16: StarterFood[] = [
   { name: 'Vinho seco', portion: '100 ml', protein: 0.1, carbs: 2.6, fat: 0, alcohol: 10.3 },
 ];
 
+/**
+ * Panettone per 100 g (v17), owner asked. Bauducco values: fruit = the 80 g label portion
+ * (36 C / 5 P / 10 G, 254 kcal) × 1.25; chocolate chips = the Chocottone 400 g listing (391 kcal).
+ */
+export const STARTER_FOODS_V17: StarterFood[] = [
+  { name: 'Panetone 100g', portion: '100 g', protein: 6.3, carbs: 45, fat: 12.5, alcohol: 0 },
+  { name: 'Chocotone 100g', portion: '100 g', protein: 7, carbs: 48, fat: 19, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));

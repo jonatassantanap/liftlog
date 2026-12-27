@@ -56,7 +56,7 @@ it('v7 adds the starter foods once, keeping foods already saved with the same na
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods).toHaveLength(46); // 5 (v7) + 2 beers (v8) + popcorn (v9) + 12 party (v10) + pasta (v11) + 11 (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16)
+  expect(foods).toHaveLength(48); // 5 (v7) + 2 beers (v8) + popcorn (v9) + 12 party (v10) + pasta (v11) + 11 (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17)
   expect(foods.find((f) => f.id === 'mine')!.portion).toBe('1 sachê');
   const req = foods.find((f) => f.name === 'Requeijão cremoso')!;
   expect(req.protein * 4 + req.carbs * 4 + req.fat * 9).toBeCloseTo(79.2, 0);
@@ -106,7 +106,7 @@ it('v10 adds kids-party foods per unit, with plausible kcal', async () => {
     const f = foods.find((x) => x.name === n)!;
     return 4 * f.protein + 4 * f.carbs + 9 * f.fat;
   };
-  expect(foods).toHaveLength(38); // + pasta (v11) + 11 foods (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16)
+  expect(foods).toHaveLength(40); // + pasta (v11) + 11 foods (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17)
   expect(kcal('Coxinha (festa)')).toBeCloseTo(71, 0);
   expect(kcal('Brigadeiro')).toBeCloseTo(61, 0);
   expect(kcal('Mini hambúrguer (festa)')).toBeCloseTo(108.5, 0);
@@ -132,8 +132,24 @@ it('v16 adds dry wine per 100 ml, alcohol counted at 7 kcal/g', async () => {
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods.map((f) => [f.name, f.portion])).toEqual([['Vinho seco', '100 ml']]);
-  const w = foods[0];
+  const w = foods.find((f) => f.name === 'Vinho seco')!;
+  expect(w.portion).toBe('100 ml');
   expect(4 * w.protein + 4 * w.carbs + 9 * w.fat + 7 * w.alcohol).toBeCloseTo(82.9, 1);
+  db.close();
+});
+
+it('v17 adds panetone and chocotone per 100 g, keeping foods already saved', async () => {
+  const name = 'liftlog-migration-v17';
+  const v16 = new Dexie(name);
+  v16.version(16).stores({ settings: 'id', foods: 'id, name, favorite' });
+  await v16.open();
+  await v16.table('foods').add({ id: 'mine', name: 'panetone 100g', portion: '100 g', protein: 1, carbs: 1, fat: 1, alcohol: 0, favorite: 0, usedCount: 0, createdAt: 1 });
+  v16.close();
+  const db = new LiftLogDB(name);
+  await db.open();
+  const foods = await db.foods.toArray();
+  expect(foods.map((f) => f.name).sort()).toEqual(['Chocotone 100g', 'panetone 100g']);
+  const c = foods.find((f) => f.name === 'Chocotone 100g')!;
+  expect(4 * c.protein + 4 * c.carbs + 9 * c.fat).toBeCloseTo(391, 0);
   db.close();
 });
