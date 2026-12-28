@@ -146,6 +146,14 @@ export const STARTER_FOODS_V18: StarterFood[] = [
   { name: 'Menu degustação Izakaya Nankin (80%)', portion: '1 menu (já com 80%)', protein: 52, carbs: 125.6, fat: 49.6, alcohol: 0 },
 ];
 
+/**
+ * Peanut torrone, 20 g portion (v19): the owner gave 81 kcal; the macros are an estimate that adds up
+ * to it, from Montevérgine listings (10 g: 0.6 P / 6.8 C / 1 G; 100 g: 5 P / 77 C, 417 kcal).
+ */
+export const STARTER_FOODS_V19: StarterFood[] = [
+  { name: 'Torrone 20g', portion: '1 porção (20 g)', protein: 1.2, carbs: 14.5, fat: 2, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
