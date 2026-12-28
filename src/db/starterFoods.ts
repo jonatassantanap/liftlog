@@ -163,6 +163,15 @@ export const STARTER_FOODS_V20: StarterFood[] = [
   { name: 'Negroni 90ml', portion: '1 dose (90 ml)', protein: 0, carbs: 13, fat: 0, alcohol: 17.7 },
 ];
 
+/**
+ * Cooked rice per 100 g (v21), owner asked. White = TACO "arroz tipo 1 cozido" (128 kcal there; 4/4/9
+ * gives 124). À grega = FatSecret generic (121 kcal), mid-range: recipes and brands go from 81 to 166.
+ */
+export const STARTER_FOODS_V21: StarterFood[] = [
+  { name: 'Arroz branco cozido 100g', portion: '100 g', protein: 2.5, carbs: 28.1, fat: 0.2, alcohol: 0 },
+  { name: 'Arroz à grega 100g', portion: '100 g', protein: 2.5, carbs: 22.3, fat: 2.3, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));

@@ -56,7 +56,7 @@ it('v7 adds the starter foods once, keeping foods already saved with the same na
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods).toHaveLength(51); // 5 (v7) + 2 beers (v8) + popcorn (v9) + 12 party (v10) + pasta (v11) + 11 (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17) + tasting menu (v18) + torrone (v19) + negroni (v20)
+  expect(foods).toHaveLength(53); // 5 (v7) + 2 beers (v8) + popcorn (v9) + 12 party (v10) + pasta (v11) + 11 (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17) + tasting menu (v18) + torrone (v19) + negroni (v20) + 2 rices (v21)
   expect(foods.find((f) => f.id === 'mine')!.portion).toBe('1 sachê');
   const req = foods.find((f) => f.name === 'Requeijão cremoso')!;
   expect(req.protein * 4 + req.carbs * 4 + req.fat * 9).toBeCloseTo(79.2, 0);
@@ -106,7 +106,7 @@ it('v10 adds kids-party foods per unit, with plausible kcal', async () => {
     const f = foods.find((x) => x.name === n)!;
     return 4 * f.protein + 4 * f.carbs + 9 * f.fat;
   };
-  expect(foods).toHaveLength(43); // + pasta (v11) + 11 foods (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17) + tasting menu (v18) + torrone (v19) + negroni (v20)
+  expect(foods).toHaveLength(45); // + pasta (v11) + 11 foods (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17) + tasting menu (v18) + torrone (v19) + negroni (v20) + 2 rices (v21)
   expect(kcal('Coxinha (festa)')).toBeCloseTo(71, 0);
   expect(kcal('Brigadeiro')).toBeCloseTo(61, 0);
   expect(kcal('Mini hambúrguer (festa)')).toBeCloseTo(108.5, 0);
@@ -163,7 +163,7 @@ it('v18 adds the Izakaya Nankin tasting menu at 80%', async () => {
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods).toHaveLength(3); // + torrone (v19) + negroni (v20)
+  expect(foods).toHaveLength(5); // + torrone (v19) + negroni (v20) + 2 rices (v21)
   const m = foods.find((f) => f.name.startsWith('Menu'))!;
   expect(m.name).toBe('Menu degustação Izakaya Nankin (80%)');
   expect(4 * m.protein + 4 * m.carbs + 9 * m.fat).toBeCloseTo(1156.8, 1);
@@ -194,8 +194,26 @@ it('v20 adds the 90 ml Negroni, alcohol counted at 7 kcal/g', async () => {
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods.map((f) => f.name)).toEqual(['Negroni 90ml']);
-  const n = foods[0];
+  expect(foods.map((f) => f.name)).toContain('Negroni 90ml');
+  const n = foods.find((f) => f.name === 'Negroni 90ml')!;
   expect(Math.round(4 * n.carbs + 7 * n.alcohol)).toBe(176);
+  db.close();
+});
+
+it('v21 adds white rice and arroz à grega per 100 g', async () => {
+  const name = 'liftlog-migration-v21';
+  const v20 = new Dexie(name);
+  v20.version(20).stores({ settings: 'id', foods: 'id, name, favorite' });
+  await v20.open();
+  v20.close();
+  const db = new LiftLogDB(name);
+  await db.open();
+  const foods = await db.foods.toArray();
+  const kcal = (n: string) => {
+    const f = foods.find((x) => x.name === n)!;
+    return Math.round(4 * f.protein + 4 * f.carbs + 9 * f.fat);
+  };
+  expect(kcal('Arroz branco cozido 100g')).toBe(124);
+  expect(kcal('Arroz à grega 100g')).toBe(120);
   db.close();
 });

@@ -1,4 +1,4 @@
-import { STARTER_FOODS_V8, STARTER_FOODS_V9, STARTER_FOODS_V10, STARTER_FOODS_V11, STARTER_FOODS_V12, STARTER_FOODS_V13, STARTER_FOODS_V14, STARTER_FOODS_V15, STARTER_FOODS_V16, STARTER_FOODS_V17, STARTER_FOODS_V18, STARTER_FOODS_V19, STARTER_FOODS_V20, missingStarterFoods } from './starterFoods';
+import { STARTER_FOODS_V8, STARTER_FOODS_V9, STARTER_FOODS_V10, STARTER_FOODS_V11, STARTER_FOODS_V12, STARTER_FOODS_V13, STARTER_FOODS_V14, STARTER_FOODS_V15, STARTER_FOODS_V16, STARTER_FOODS_V17, STARTER_FOODS_V18, STARTER_FOODS_V19, STARTER_FOODS_V20, STARTER_FOODS_V21, missingStarterFoods } from './starterFoods';
 import Dexie, { type EntityTable } from 'dexie';
 import { seedExercises } from './seed';
 import { uid } from '../lib/id';
@@ -174,6 +174,11 @@ export class LiftLogDB extends Dexie {
     this.version(20).upgrade(async (tx) => {
       const names = (await tx.table('foods').toArray()).map((f: { name: string }) => f.name);
       await tx.table('foods').bulkAdd(missingStarterFoods(names, Date.now(), STARTER_FOODS_V20, 'v20'));
+    });
+
+    this.version(21).upgrade(async (tx) => {
+      const names = (await tx.table('foods').toArray()).map((f: { name: string }) => f.name);
+      await tx.table('foods').bulkAdd(missingStarterFoods(names, Date.now(), STARTER_FOODS_V21, 'v21'));
     });
 
     this.on('populate', (tx) => {
