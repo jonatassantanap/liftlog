@@ -154,6 +154,15 @@ export const STARTER_FOODS_V19: StarterFood[] = [
   { name: 'Torrone 20g', portion: '1 porção (20 g)', protein: 1.2, carbs: 14.5, fat: 2, alcohol: 0 },
 ];
 
+/**
+ * Negroni, standard 90 ml serve (v20), owner asked for the bottled Tanqueray one. US label (24.9% ABV):
+ * 85 kcal and 6.4 g carbs per 1.5 fl oz (44.4 ml), × 2.03. Alcohol = 90 × 0.249 × 0.789 ≈ 17.7 g.
+ * The UK bottle is weaker (17.5%, ~143 kcal per 90 ml).
+ */
+export const STARTER_FOODS_V20: StarterFood[] = [
+  { name: 'Negroni 90ml', portion: '1 dose (90 ml)', protein: 0, carbs: 13, fat: 0, alcohol: 17.7 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
