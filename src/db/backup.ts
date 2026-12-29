@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { refreshCreatine } from '../lib/creatine';
 import { db } from './db';
 import type { ProgressPhoto } from './types';
 
@@ -204,7 +205,7 @@ export async function importBackup(json: unknown): Promise<{ counts: Record<stri
     await db.burns.bulkPut(t.burns as any);
     await db.dayClosures.bulkPut(t.dayClosures as any);
     await db.settings.bulkPut(
-      (t.settings as any[]).map((s) => (s.ai && !s.ai.apiKey ? { ...s, ai: { ...s.ai, apiKey: currentKey } } : s)),
+      (t.settings as any[]).map((s) => refreshCreatine(s.ai && !s.ai.apiKey ? { ...s, ai: { ...s.ai, apiKey: currentKey } } : s)),
     );
     /* eslint-enable @typescript-eslint/no-explicit-any */
   });

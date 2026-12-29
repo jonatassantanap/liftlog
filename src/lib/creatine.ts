@@ -2,13 +2,12 @@ import { parseIsoDate } from './stats';
 
 /**
  * Creatine water: creatine pulls water into muscle, so the scale goes up without any fat gain.
- * Evidence: a 2024 meta-analysis of RCTs found +0.86 kg body mass on average (95% CI 0.76–0.96),
- * about 1.4% of the fat-free mass of typical study subjects; single trials report up to ~1.7 kg.
+ * The owner chose to expect up to ~3% of the starting body weight (upper end of what is reported,
+ * mostly with a loading phase). For reference, a 2024 meta-analysis of RCTs found +0.86 kg on average.
  * Muscle stores fill in ~6–7 days with a 20 g/day loading phase, ~28 days at 3–5 g/day (Hultman 1996).
- * We scale with the person's fat-free mass: low 1%, expected 1.4%, high 2%.
+ * The plan ramps up to the 3%; the range shown starts at 1%.
  */
-export const CREATINE_PCT = { low: 0.01, mid: 0.014, high: 0.02 };
-export const ASSUMED_BODY_FAT = 20; // % used when no body fat was ever logged
+export const CREATINE_PCT = { low: 0.01, max: 0.03 };
 
 export interface CreatinePlan {
   /** First day taking creatine (ISO). */
@@ -19,15 +18,19 @@ export interface CreatinePlan {
   expected: number;
   low: number;
   high: number;
+  /** Body weight at the start. */
   weight: number;
-  /** Body fat % used (undefined = assumed). */
-  bodyFat?: number;
 }
 
-export function creatineEstimate(weight: number, bodyFat?: number) {
-  const ffm = weight * (1 - (bodyFat ?? ASSUMED_BODY_FAT) / 100);
+export function creatineEstimate(weight: number) {
   const r = (x: number) => Math.round(x * 10) / 10;
-  return { ffm: r(ffm), expected: r(ffm * CREATINE_PCT.mid), low: r(ffm * CREATINE_PCT.low), high: r(ffm * CREATINE_PCT.high) };
+  const max = r(weight * CREATINE_PCT.max);
+  return { expected: max, low: r(weight * CREATINE_PCT.low), high: max };
+}
+
+/** Creatine settings saved under the older estimate (1.4% of lean mass) → same start, new expected water. */
+export function refreshCreatine<T extends { creatine?: CreatinePlan }>(s: T): T {
+  return s.creatine?.weight ? { ...s, creatine: { ...s.creatine, ...creatineEstimate(s.creatine.weight) } } : s;
 }
 
 export const saturationDays = (c: Pick<CreatinePlan, 'loading'>) => (c.loading ? 7 : 28);

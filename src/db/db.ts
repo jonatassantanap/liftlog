@@ -1,6 +1,7 @@
 import { STARTER_FOODS_V8, STARTER_FOODS_V9, STARTER_FOODS_V10, STARTER_FOODS_V11, STARTER_FOODS_V12, STARTER_FOODS_V13, STARTER_FOODS_V14, STARTER_FOODS_V15, STARTER_FOODS_V16, STARTER_FOODS_V17, STARTER_FOODS_V18, STARTER_FOODS_V19, STARTER_FOODS_V20, STARTER_FOODS_V21, missingStarterFoods } from './starterFoods';
 import Dexie, { type EntityTable } from 'dexie';
 import { seedExercises } from './seed';
+import { refreshCreatine } from '../lib/creatine';
 import { uid } from '../lib/id';
 import type {
   AIConversation,
@@ -179,6 +180,16 @@ export class LiftLogDB extends Dexie {
     this.version(21).upgrade(async (tx) => {
       const names = (await tx.table('foods').toArray()).map((f: { name: string }) => f.name);
       await tx.table('foods').bulkAdd(missingStarterFoods(names, Date.now(), STARTER_FOODS_V21, 'v21'));
+    });
+
+    // v22: creatine now expects up to 3% of the starting body weight (was 1.4% of lean mass).
+    this.version(22).upgrade(async (tx) => {
+      await tx
+        .table('settings')
+        .toCollection()
+        .modify((s: Settings) => {
+          if (s.creatine) s.creatine = refreshCreatine(s).creatine;
+        });
     });
 
     this.on('populate', (tx) => {

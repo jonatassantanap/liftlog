@@ -217,3 +217,16 @@ it('v21 adds white rice and arroz à grega per 100 g', async () => {
   expect(kcal('Arroz à grega 100g')).toBe(120);
   db.close();
 });
+
+it('v22 recomputes a saved creatine estimate to 3% of the starting weight', async () => {
+  const name = 'liftlog-migration-v22';
+  const v21 = new Dexie(name);
+  v21.version(21).stores({ settings: 'id', foods: 'id, name, favorite' });
+  await v21.open();
+  await v21.table('settings').put({ id: 'app', creatine: { start: '2026-12-16', loading: false, expected: 0.9, low: 0.7, high: 1.4, weight: 90, bodyFat: 25 } });
+  v21.close();
+  const db = new LiftLogDB(name);
+  await db.open();
+  expect((await db.settings.get('app'))!.creatine).toMatchObject({ start: '2026-12-16', loading: false, weight: 90, expected: 2.7, low: 0.9, high: 2.7 });
+  db.close();
+});

@@ -13,7 +13,7 @@ import { uid } from '../lib/id';
 import { resizeImage, useObjectUrl } from '../lib/images';
 import { DAY, isoDate, parseIsoDate } from '../lib/stats';
 import { addDaysIso, planIsOnTrack, projectedWeight, weekLabel, weekPlanAt, weeklyFatBlocks, weeklyWeightBlocks, type WeightPlan } from '../lib/weeks';
-import { ASSUMED_BODY_FAT, creatineEstimate, creatineWater, saturationDays, type CreatinePlan } from '../lib/creatine';
+import { creatineEstimate, creatineWater, saturationDays, type CreatinePlan } from '../lib/creatine';
 
 const POSES: PhotoPose[] = ['front', 'side', 'back', 'other'];
 const POSE_LABEL: Record<PhotoPose, string> = { front: 'Frente', side: 'Lado', back: 'Costas', other: 'Outra' };
@@ -397,7 +397,7 @@ function CreatineCard({ creatine, plan, unit, onEdit }: { creatine?: CreatinePla
         <div className="rounded-xl bg-bg p-2">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Água esperada</p>
           <p className="text-xl font-black tabular-nums">
-            +{fmt1(creatine.expected)} {unit}
+            até +{fmt1(creatine.expected)} {unit}
           </p>
           <p className="text-[11px] text-muted tabular-nums">
             faixa {fmt1(creatine.low)}–{fmt1(creatine.high)} · completa ~{fmtDate(full)}
@@ -412,9 +412,8 @@ function CreatineCard({ creatine, plan, unit, onEdit }: { creatine?: CreatinePla
         </div>
       </div>
       <p className="text-[11px] leading-snug text-zinc-500">
-        É água dentro do músculo, não gordura, e não mexe no cofrinho. Calculado com {fmt1(creatine.weight)} {unit} e{' '}
-        {creatine.bodyFat != null ? `${fmt1(creatine.bodyFat)}% de gordura (último registrado)` : `${ASSUMED_BODY_FAT}% de gordura (estimado: nenhum % registrado)`}: ~1,4% da massa magra (faixa 1–2%), em linha com a média
-        de +0,86 kg dos estudos. {plan ? 'O plano de peso já desconta essa água.' : 'A linha "Creatina" no gráfico marca o início.'} Se parar de tomar, essa água sai em ~4–6 semanas.
+        É água dentro do músculo, não gordura, e não mexe no cofrinho. Calculado como até 3% do seu peso no início ({fmt1(creatine.weight)} {unit}). É
+        um teto: a média dos estudos é menor, perto de +0,9 kg. {plan ? 'O plano de peso já desconta essa água.' : 'A linha "Creatina" no gráfico marca o início.'} Se parar de tomar, essa água sai em ~4–6 semanas.
       </p>
     </Card>
   );
@@ -431,7 +430,7 @@ function CreatineModal({
   onClose: () => void;
   creatine?: CreatinePlan;
   unit: string;
-  entries: Array<{ date: string; weight: number; bodyFat?: number }>;
+  entries: Array<{ date: string; weight: number }>;
 }) {
   const [start, setStart] = useState('');
   const [loading, setLoading] = useState(false);
@@ -444,14 +443,12 @@ function CreatineModal({
     }
   }
   const latest = entries[entries.length - 1];
-  const lastFat = [...entries].reverse().find((e) => e.bodyFat != null)?.bodyFat;
   const weight = creatine?.weight ?? latest?.weight;
-  const bodyFat = creatine ? creatine.bodyFat : lastFat;
-  const est = weight ? creatineEstimate(weight, bodyFat) : undefined;
+  const est = weight ? creatineEstimate(weight) : undefined;
 
   const save = async () => {
     if (!est || !weight || !start) return;
-    await updateSettings({ creatine: { start, loading, expected: est.expected, low: est.low, high: est.high, weight, bodyFat } });
+    await updateSettings({ creatine: { start, loading, expected: est.expected, low: est.low, high: est.high, weight } });
     onClose();
   };
 
@@ -497,16 +494,14 @@ function CreatineModal({
         {est ? (
           <div className="rounded-xl bg-bg p-3 text-sm">
             <p>
-              Ganho esperado de água: <b className="tabular-nums">+{fmt1(est.expected)} {unit}</b>{' '}
+              Ganho esperado de água: <b className="tabular-nums">até +{fmt1(est.expected)} {unit}</b>{' '}
               <span className="text-muted tabular-nums">
                 (faixa {fmt1(est.low)}–{fmt1(est.high)})
               </span>
               , chegando ao total em ~{loading ? '1 semana' : '4 semanas'}.
             </p>
             <p className="mt-1 text-xs text-muted">
-              Massa magra ≈ {fmt1(est.ffm)} {unit} ({fmt1(weight!)} {unit} com{' '}
-              {bodyFat != null ? `${fmt1(bodyFat)}% de gordura, o último registrado` : `${ASSUMED_BODY_FAT}% de gordura estimado: registre um % na pesagem para ficar mais preciso`}). O valor fica fixo
-              a partir daqui.
+              Até 3% do seu peso no início ({fmt1(weight!)} {unit}). O valor fica fixo a partir daqui.
             </p>
           </div>
         ) : (
