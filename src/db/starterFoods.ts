@@ -172,6 +172,18 @@ export const STARTER_FOODS_V21: StarterFood[] = [
   { name: 'Arroz à grega 100g', portion: '100 g', protein: 2.5, carbs: 22.3, fat: 2.3, alcohol: 0 },
 ];
 
+/**
+ * The owner's "penne à bolonhesa tradicional" recipe (v23) as two foods, per 100 g ready to eat.
+ * Pasta = USDA cooked pasta. Sauce = sum of the raw ingredients (670 g beef at ~8% fat, 250 g pancetta at
+ * 53% fat, vegetables, passata, extract, 67 g olive oil, 250 ml whole milk, wine, light broth):
+ * ~176 P / 64.5 C / 265 G (~3350 kcal) over an estimated 1.7 kg of finished sauce; wine alcohol taken as
+ * evaporated, parmesan not included. "Tradicional" sets it apart from the owner's leaner "Molho bolonhesa 100g".
+ */
+export const STARTER_FOODS_V23: StarterFood[] = [
+  { name: 'Macarrão grano duro cozido 100g', portion: '100 g cozido', protein: 5.8, carbs: 30.9, fat: 0.9, alcohol: 0 },
+  { name: 'Molho bolonhesa tradicional 100g', portion: '100 g', protein: 10.4, carbs: 3.8, fat: 15.6, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
