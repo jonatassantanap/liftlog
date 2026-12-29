@@ -249,6 +249,25 @@ it('v23 adds the traditional bolognese and cooked pasta, keeping the leaner sauc
   expect(foods).toHaveLength(3);
   expect(foods.find((f) => f.id === 'own')).toEqual(own);
   expect(kcal('Macarrão grano duro cozido 100g')).toBe(155);
-  expect(kcal('Molho bolonhesa tradicional 100g')).toBe(197);
+  expect(kcal('Molho bolonhesa tradicional 100g')).toBe(149); // 197 before v24
   db.close();
+});
+
+it('v24 corrects the traditional bolognese in place, but not if edited by hand', async () => {
+  const sauce = { id: 'food_v23_1', name: 'Molho bolonhesa tradicional 100g', portion: '100 g', protein: 10.4, carbs: 3.8, fat: 15.6, alcohol: 0, favorite: 1, usedCount: 2, createdAt: 1 };
+  for (const [suffix, saved, expected] of [
+    ['a', sauce, { ...sauce, protein: 11.5, carbs: 3.9, fat: 9.7 }],
+    ['b', { ...sauce, fat: 8 }, { ...sauce, fat: 8 }],
+  ] as const) {
+    const name = `liftlog-migration-v24${suffix}`;
+    const v23 = new Dexie(name);
+    v23.version(23).stores({ settings: 'id', foods: 'id, name, favorite' });
+    await v23.open();
+    await v23.table('foods').put(saved);
+    v23.close();
+    const db = new LiftLogDB(name);
+    await db.open();
+    expect(await db.foods.toArray()).toEqual([expected]);
+    db.close();
+  }
 });

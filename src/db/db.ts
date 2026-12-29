@@ -1,4 +1,4 @@
-import { STARTER_FOODS_V8, STARTER_FOODS_V9, STARTER_FOODS_V10, STARTER_FOODS_V11, STARTER_FOODS_V12, STARTER_FOODS_V13, STARTER_FOODS_V14, STARTER_FOODS_V15, STARTER_FOODS_V16, STARTER_FOODS_V17, STARTER_FOODS_V18, STARTER_FOODS_V19, STARTER_FOODS_V20, STARTER_FOODS_V21, STARTER_FOODS_V23, missingStarterFoods } from './starterFoods';
+import { BOLOGNESE_V24, STARTER_FOODS_V8, STARTER_FOODS_V9, STARTER_FOODS_V10, STARTER_FOODS_V11, STARTER_FOODS_V12, STARTER_FOODS_V13, STARTER_FOODS_V14, STARTER_FOODS_V15, STARTER_FOODS_V16, STARTER_FOODS_V17, STARTER_FOODS_V18, STARTER_FOODS_V19, STARTER_FOODS_V20, STARTER_FOODS_V21, STARTER_FOODS_V23, missingStarterFoods } from './starterFoods';
 import Dexie, { type EntityTable } from 'dexie';
 import { seedExercises } from './seed';
 import { refreshCreatine } from '../lib/creatine';
@@ -195,6 +195,15 @@ export class LiftLogDB extends Dexie {
     this.version(23).upgrade(async (tx) => {
       const names = (await tx.table('foods').toArray()).map((f: { name: string }) => f.name);
       await tx.table('foods').bulkAdd(missingStarterFoods(names, Date.now(), STARTER_FOODS_V23, 'v23'));
+    });
+
+    // v24: corrects the sauce in place, unless its macros were edited by hand. Diary entries keep their copy.
+    this.version(24).upgrade(async (tx) => {
+      const { name, from, to } = BOLOGNESE_V24;
+      await tx
+        .table('foods')
+        .filter((f: Food) => f.name === name && f.protein === from.protein && f.carbs === from.carbs && f.fat === from.fat)
+        .modify(to);
     });
 
     this.on('populate', (tx) => {

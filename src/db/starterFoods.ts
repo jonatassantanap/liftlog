@@ -184,6 +184,17 @@ export const STARTER_FOODS_V23: StarterFood[] = [
   { name: 'Molho bolonhesa tradicional 100g', portion: '100 g', protein: 10.4, carbs: 3.8, fat: 15.6, alcohol: 0 },
 ];
 
+/**
+ * v24: the owner made that sauce with 250 g of "bacon de pernil" (lean, from the leg) instead of pancetta.
+ * Bacon at 17 P / 1 C / 13 G per 100 g, near the lean brands on FatSecret (Suinco 153 kcal, Calemba 148;
+ * fattier ones reach ~400). New total ~195 P / 67 C / 165 G (~2530 kcal), same estimated 1.7 kg of sauce.
+ */
+export const BOLOGNESE_V24 = {
+  name: 'Molho bolonhesa tradicional 100g',
+  from: { protein: 10.4, carbs: 3.8, fat: 15.6 },
+  to: { protein: 11.5, carbs: 3.9, fat: 9.7 },
+};
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
