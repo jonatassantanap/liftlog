@@ -195,6 +195,16 @@ export const BOLOGNESE_V24 = {
   to: { protein: 11.5, carbs: 3.9, fat: 9.7 },
 };
 
+/**
+ * v25: same recipe with 1 kg of ground beef instead of 670 g: +330 g at 19.5 P / 8 G per 100 g. New total
+ * ~259 P / 67 C / 191 G (~3030 kcal) over ~1.94 kg of sauce (beef keeps ~73% of its raw weight).
+ */
+export const BOLOGNESE_V25 = {
+  name: BOLOGNESE_V24.name,
+  from: BOLOGNESE_V24.to,
+  to: { protein: 13.4, carbs: 3.5, fat: 9.9 },
+};
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));

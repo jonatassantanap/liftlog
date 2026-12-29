@@ -249,14 +249,14 @@ it('v23 adds the traditional bolognese and cooked pasta, keeping the leaner sauc
   expect(foods).toHaveLength(3);
   expect(foods.find((f) => f.id === 'own')).toEqual(own);
   expect(kcal('Macarrão grano duro cozido 100g')).toBe(155);
-  expect(kcal('Molho bolonhesa tradicional 100g')).toBe(149); // 197 before v24
+  expect(kcal('Molho bolonhesa tradicional 100g')).toBe(157); // 197 in v23, 149 in v24
   db.close();
 });
 
-it('v24 corrects the traditional bolognese in place, but not if edited by hand', async () => {
+it('v24 and v25 correct the traditional bolognese in place, but not if edited by hand', async () => {
   const sauce = { id: 'food_v23_1', name: 'Molho bolonhesa tradicional 100g', portion: '100 g', protein: 10.4, carbs: 3.8, fat: 15.6, alcohol: 0, favorite: 1, usedCount: 2, createdAt: 1 };
   for (const [suffix, saved, expected] of [
-    ['a', sauce, { ...sauce, protein: 11.5, carbs: 3.9, fat: 9.7 }],
+    ['a', sauce, { ...sauce, protein: 13.4, carbs: 3.5, fat: 9.9 }],
     ['b', { ...sauce, fat: 8 }, { ...sauce, fat: 8 }],
   ] as const) {
     const name = `liftlog-migration-v24${suffix}`;
@@ -270,4 +270,18 @@ it('v24 corrects the traditional bolognese in place, but not if edited by hand',
     expect(await db.foods.toArray()).toEqual([expected]);
     db.close();
   }
+});
+
+it('v25 corrects the sauce on a phone already on v24', async () => {
+  const name = 'liftlog-migration-v25';
+  const sauce = { id: 'food_v23_1', name: 'Molho bolonhesa tradicional 100g', portion: '100 g', protein: 11.5, carbs: 3.9, fat: 9.7, alcohol: 0, favorite: 1, usedCount: 2, createdAt: 1 };
+  const v24 = new Dexie(name);
+  v24.version(24).stores({ settings: 'id', foods: 'id, name, favorite' });
+  await v24.open();
+  await v24.table('foods').put(sauce);
+  v24.close();
+  const db = new LiftLogDB(name);
+  await db.open();
+  expect(await db.foods.toArray()).toEqual([{ ...sauce, protein: 13.4, carbs: 3.5, fat: 9.9 }]);
+  db.close();
 });
