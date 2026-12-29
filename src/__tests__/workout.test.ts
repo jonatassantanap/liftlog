@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db/db';
 import { copyWeekForward, createProgram, newSlot } from '../lib/program';
-import { addSet, completeSet, finishWorkout, startProgramWorkout, swapWorkoutExercise } from '../lib/workout';
+import { addSet, completeSet, finishWorkout, setDefaultRest, setWorkoutRest, startProgramWorkout, swapWorkoutExercise } from '../lib/workout';
 
 async function setup() {
   let p = createProgram('Block', 2, ['A']);
@@ -44,6 +44,27 @@ describe('workout flow', () => {
     const warm = next.filter((l) => l.type === 'warmup');
     // TM = 90% of e1RM 126.7 ≈ 114 → 40/50/60% ≈ 45 / 55 / 67.5 (rounded down)
     expect(warm.map((l) => l.suggestedWeight)).toEqual([45, 55, 67.5]);
+  });
+
+  it('default rest beats the rest written in the program; "only this workout" does not stick', async () => {
+    let p = createProgram('Block', 1, ['A', 'B']);
+    p.weeks[0].days[0].exercises.push({ ...newSlot('ex_back_squat', 2), restSec: 90 });
+    p.weeks[0].days[1].exercises.push({ ...newSlot('ex_back_squat', 2), restSec: 120 }, { ...newSlot('ex_bench_press', 2), restSec: 75 });
+    p = copyWeekForward({ ...p, weeks: [...p.weeks, ...createProgram('x', 1, ['A']).weeks] }, 0);
+    await db.programs.add(p);
+    const [a, b] = p.weeks[0].days.map((d) => d.dayKey);
+    const rest = async (id: string) => (await db.workouts.get(id))!.exercises.map((e) => e.restSec);
+
+    const w1 = await startProgramWorkout(p.id, 0, a);
+    await setWorkoutRest(w1, (await db.workouts.get(w1))!.exercises[0].id, 200);
+    expect(await rest(w1)).toEqual([200]);
+    expect(await rest(await startProgramWorkout(p.id, 0, b))).toEqual([120, 75]);
+
+    await setDefaultRest('ex_back_squat', 150);
+    expect(await rest(w1)).toEqual([150]); // the open workout too
+    expect(await rest(await startProgramWorkout(p.id, 0, b))).toEqual([150, 75]); // other day, other exercise untouched
+    expect(await rest(await startProgramWorkout(p.id, 1, a))).toEqual([150]); // next week
+    expect((await db.exercises.get('ex_back_squat'))!.defaultRestSec).toBe(150);
   });
 
   it('a stray "Aq" set at the end of a barbell lift no longer blocks the 5/3/1 warm-ups', async () => {

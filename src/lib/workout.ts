@@ -256,6 +256,37 @@ export async function swapWorkoutExercise(workoutId: string, weId: string, newEx
   });
 }
 
+/** Rest for this exercise in this workout only. */
+export async function setWorkoutRest(workoutId: string, weId: string, sec: number): Promise<void> {
+  await db.workouts.where('id').equals(workoutId).modify((w) => {
+    for (const e of w.exercises) if (e.id === weId) e.restSec = sec;
+  });
+}
+
+/**
+ * Make `sec` the exercise's default rest everywhere. A rest written in a program slot beats the
+ * exercise default, so those slots (every program, week and day) and any open workout get it too.
+ */
+export async function setDefaultRest(exerciseId: string, sec: number): Promise<void> {
+  const now = Date.now();
+  await db.transaction('rw', db.exercises, db.programs, db.workouts, async () => {
+    await db.exercises.update(exerciseId, { defaultRestSec: sec, updatedAt: now });
+    for (const p of await db.programs.toArray()) {
+      let changed = false;
+      for (const slot of p.weeks.flatMap((w) => w.days).flatMap((d) => d.exercises)) {
+        // Slots without their own rest already follow the exercise default.
+        if (slot.exerciseId !== exerciseId || slot.restSec == null || slot.restSec === sec) continue;
+        slot.restSec = sec;
+        changed = true;
+      }
+      if (changed) await db.programs.put({ ...p, updatedAt: now });
+    }
+    await db.workouts.where('status').equals('active').modify((w) => {
+      for (const e of w.exercises) if (e.exerciseId === exerciseId) e.restSec = sec;
+    });
+  });
+}
+
 // ---------------------------------------------------------------- sets
 
 /** Earlier completed sets of this exercise since the PR baseline (for PR detection). */

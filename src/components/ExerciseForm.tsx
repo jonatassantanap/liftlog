@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { db } from '../db/db';
 import { EQUIPMENT, MUSCLE_GROUPS, type Equipment, type Exercise, type Mechanic, type MuscleGroup } from '../db/types';
+import { setDefaultRest } from '../lib/workout';
 import { uid } from '../lib/id';
 import { EQUIPMENT_PT, MUSCLE_LABEL } from '../lib/labels';
 import { Button, Chip, Field, Input, Modal, NumberInput, Select } from './ui';
@@ -65,6 +66,8 @@ function ExerciseFormBody({ exercise, onClose, onSaved }: Omit<Props, 'open'>) {
       updatedAt: now,
     };
     await db.exercises.put(ex);
+    // Changing the rest here also beats the rest written in programs.
+    if (exercise && rest != null && rest !== exercise.defaultRestSec) await setDefaultRest(ex.id, rest);
     onSaved?.(ex);
     onClose();
   };

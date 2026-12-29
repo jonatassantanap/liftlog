@@ -24,6 +24,7 @@ import { ExercisePickerModal, useExerciseMap } from '../components/ExerciseBrows
 import { BackupButton } from '../components/BackupButton';
 import { backupToDrive, validToken } from '../lib/googleDrive';
 import { PlateCalculatorModal } from '../components/PlateCalculator';
+import { toast } from '../components/Toast';
 import { Button, Card, Field, IconButton, Modal, NumberInput, cx } from '../components/ui';
 import { db } from '../db/db';
 import { useSettings } from '../db/hooks';
@@ -45,6 +46,8 @@ import {
   swapWorkoutExercise,
   uncompleteSet,
   withStats,
+  setDefaultRest,
+  setWorkoutRest,
 } from '../lib/workout';
 import { repsShort } from '../lib/progression';
 import { PR_LABEL } from '../lib/stats';
@@ -518,10 +521,11 @@ function ExerciseCard({
         open={restEdit}
         onClose={() => setRestEdit(false)}
         value={we.restSec ?? ex?.defaultRestSec ?? settings.defaultRestSec}
-        onSave={async (sec, remember) => {
-          await db.workouts.update(workout.id, { exercises: workout.exercises.map((e) => (e.id === we.id ? { ...e, restSec: sec } : e)) });
-          if (remember && ex) await db.exercises.update(ex.id, { defaultRestSec: sec, updatedAt: Date.now() });
+        onSave={async (sec, always) => {
+          if (always && ex) await setDefaultRest(ex.id, sec);
+          else await setWorkoutRest(workout.id, we.id, sec);
           setRestEdit(false);
+          toast(always ? `Descanso padrão: ${sec}s em todos os treinos` : `Descanso de ${sec}s só neste treino`);
         }}
       />
 
@@ -555,10 +559,9 @@ function RestEditModal({
   open: boolean;
   onClose: () => void;
   value: number;
-  onSave: (sec: number, remember: boolean) => void;
+  onSave: (sec: number, always: boolean) => void;
 }) {
   const [sec, setSec] = useState<number | undefined>(value);
-  const [remember, setRemember] = useState(true);
   useEffect(() => setSec(value), [value, open]);
   return (
     <Modal
@@ -566,9 +569,14 @@ function RestEditModal({
       onClose={onClose}
       title="Tempo de descanso"
       footer={
-        <Button variant="primary" className="flex-1" onClick={() => onSave(sec ?? 0, remember)}>
-          Salvar
-        </Button>
+        <div className="grid flex-1 gap-2">
+          <Button variant="primary" disabled={sec == null} onClick={() => sec != null && onSave(sec, true)}>
+            Salvar como padrão do exercício
+          </Button>
+          <Button disabled={sec == null} onClick={() => sec != null && onSave(sec, false)}>
+            Só neste treino
+          </Button>
+        </div>
       }
     >
       <div className="space-y-4">
@@ -582,10 +590,7 @@ function RestEditModal({
         <Field label="Segundos">
           <NumberInput value={sec} onValue={setSec} step={15} min={0} className="h-11" />
         </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-5 w-5 accent-lime-400" />
-          Usar este descanso neste exercício daqui em diante
-        </label>
+        <p className="text-xs text-muted">O padrão vale para este exercício em todos os treinos e programas, inclusive neste.</p>
       </div>
     </Modal>
   );
