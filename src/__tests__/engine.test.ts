@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SetLog, SetPrescription } from '../db/types';
 import { e1rm, rirLabel, weightForReps } from '../lib/e1rm';
 import { calculatePlates, smallestJump } from '../lib/plates';
-import { suggestNext } from '../lib/progression';
+import { repsShort, suggestNext } from '../lib/progression';
 import { buildWarmups, resolveTrainingMax } from '../lib/warmup';
 import { WENDLER_TEMPLATE } from '../db/db';
 
@@ -86,7 +86,7 @@ describe('progression', () => {
     expect(s.sets.every((x) => x.weight === 60)).toBe(true);
   });
   describe('failed sets', () => {
-    const goal = (rows: SetLog[], min: number, suggested: number[]) => rows.map((l, i) => ({ ...l, targetRepMin: min, suggestedReps: suggested[i] }));
+    const goal = (rows: SetLog[], min: number, suggested: number[]) => rows.map((l, i) => ({ ...l, targetRepMin: min, suggestedWeight: l.weight, suggestedReps: suggested[i] }));
     const reps = (s: { sets: { reps?: number }[] }) => s.sets.map((x) => x.reps);
     const failed = goal(logs([[60, 12], [60, 12], [60, 8]]), 12, [12, 12, 12]);
     it('asks for one more than was done, below the range, in every rule', () => {
@@ -106,6 +106,17 @@ describe('progression', () => {
     it('ignores the miss when today is a higher-rep phase', () => {
       const p = goal(logs([[60, 4]]), 5, [8]);
       expect(reps(suggestNext({ rule, prescription: presc(1, 10, 12), previous: p, step: 2.5 }))).toEqual([10]);
+    });
+    it('more weight than suggested: only the prescribed minimum counts', () => {
+      // 6–10 range, app suggested 12.5×10, did 15×6
+      const [up] = goal(logs([[15, 6]]), 6, [10]).map((l) => ({ ...l, suggestedWeight: 12.5 }));
+      expect(repsShort(up)).toBe(0);
+      expect(repsShort({ ...up, reps: 4 })).toBe(2);
+      expect(repsShort({ ...up, weight: 12.5 })).toBe(4);
+      expect(repsShort({ ...up, suggestedWeight: undefined })).toBe(0); // first session: no load suggested
+      const s = suggestNext({ rule, prescription: presc(1, 6, 10), previous: [up], step: 2.5 });
+      expect(s.sets).toEqual([{ weight: 15, reps: 7 }]);
+      expect(s.reason).not.toContain('Faltaram');
     });
     it('%1RM: builds up only at the load that failed', () => {
       const p = presc(3, 12, 12).map((x) => ({ ...x, percent1RM: 60 }));

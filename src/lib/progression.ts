@@ -14,20 +14,28 @@ export interface ExerciseSuggestion {
   kind: 'increase' | 'reps' | 'hold' | 'decrease' | 'percent' | 'none';
 }
 
+/**
+ * The suggested reps only count as a goal at the suggested load (or lighter). With more weight on the
+ * bar (12.5×10 suggested, did 15×6), or when no load was suggested, only the prescribed minimum counts.
+ */
+const suggestionApplies = (l: SetLog) => l.suggestedWeight != null && l.weight <= l.suggestedWeight;
+
 /** Reps short of what the app asked for on a finished set (0 = goal met). Shown on the set row. */
 export function repsShort(log: SetLog): number {
   if (!log.completed || !log.reps || log.type === 'warmup' || log.type === 'drop') return 0;
-  return Math.max(0, (log.suggestedReps ?? log.targetRepMin ?? 0) - log.reps);
+  const min = log.targetRepMin ?? 0;
+  const goal = suggestionApplies(log) ? (log.suggestedReps ?? min) : Math.min(min, log.suggestedReps ?? min);
+  return Math.max(0, goal - log.reps);
 }
 
 /**
  * Reps to ask for after a failed set, or undefined when it wasn't one. The goal is the higher of the
- * suggestion and the prescribed minimum: doing the 9 asked after an 8 is still short of 12, so 10 is next.
+ * suggestion (if it applies to the load used) and the prescribed minimum: doing the 9 asked after an 8 is still short of 12, so 10 is next.
  */
 function repsAfterFailure(p: SetLog, t: SetPrescription): number | undefined {
   // Today's range starts higher than last time's (another phase): last session says nothing about it.
   if (p.targetRepMin != null && p.targetRepMin < t.repMin) return undefined;
-  const goal = Math.max(p.suggestedReps ?? 0, p.targetRepMin ?? t.repMin);
+  const goal = Math.max((suggestionApplies(p) && p.suggestedReps) || 0, p.targetRepMin ?? t.repMin);
   return p.reps > 0 && p.reps < goal ? Math.min(t.repMax, p.reps + 1) : undefined;
 }
 
