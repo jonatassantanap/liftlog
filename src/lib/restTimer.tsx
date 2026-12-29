@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSettings } from '../db/hooks';
-import { isAndroid, playShortChime, prepareShortChime, restAudioPlaying, startRestAudio, stopRestAudio } from './restAudio';
+import type { RestVolume } from '../db/types';
+import { REST_GAIN, isAndroid, playShortChime, prepareShortChime, restAudioPlaying, startRestAudio, stopRestAudio } from './restAudio';
 
 interface TimerState {
   endAt: number;
@@ -42,7 +43,7 @@ export function unlockAudio() {
  * over gym noise and on small phone speakers), holds at full level, and goes
  * through a limiter so it stays loud without crackling.
  */
-export function playChime() {
+export function playChime(volume: RestVolume = 'high') {
   if (!audioCtx) return;
   const ctx = audioCtx;
   const t0 = ctx.currentTime + 0.02;
@@ -54,7 +55,7 @@ export function playChime() {
   limiter.attack.value = 0.002;
   limiter.release.value = 0.1;
   const master = ctx.createGain();
-  master.gain.value = 1;
+  master.gain.value = REST_GAIN[volume];
   limiter.connect(master).connect(ctx.destination);
 
   const beep = (start: number, freq: number, length: number) => {
@@ -64,7 +65,7 @@ export function playChime() {
     env.gain.setValueAtTime(1, start + length - 0.06);
     env.gain.exponentialRampToValueAtTime(0.0001, start + length);
     env.connect(limiter);
-    for (const type of ['sine', 'triangle'] as const) {
+    for (const type of volume === 'max' ? (['square', 'triangle'] as const) : (['sine', 'triangle'] as const)) {
       const osc = ctx.createOscillator();
       osc.type = type;
       osc.frequency.value = freq;
@@ -165,7 +166,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     fired.current = true;
     // The background track beeps by itself; only beep here when it isn't playing.
     if (prefs.current.restTimerSound && !restAudioPlaying()) {
-      if (!(shortSound() && playShortChime())) playChime();
+      if (!(shortSound() && playShortChime())) playChime(prefs.current.restTimerVolume);
     }
     if (prefs.current.restTimerVibrate) navigator.vibrate?.([300, 120, 300]);
     if (document.visibilityState === 'hidden') void notify('Descanso acabou', state.label ? `Próximo: ${state.label}` : 'Hora da próxima série');
@@ -181,14 +182,14 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
         unlockAudio();
         if (seconds <= 0) return;
         const endAt = Date.now() + seconds * 1000;
-        if (bgSound()) startRestAudio(endAt, label);
-        else if (shortSound()) prepareShortChime();
+        if (bgSound()) startRestAudio(endAt, label, prefs.current.restTimerVolume);
+        else if (shortSound()) prepareShortChime(prefs.current.restTimerVolume);
         set({ endAt, total: seconds, label });
       },
       adjust: (d) => {
         if (!state) return;
         const endAt = Math.max(Date.now() + 1000, state.endAt + d * 1000);
-        if (bgSound()) startRestAudio(endAt, state.label);
+        if (bgSound()) startRestAudio(endAt, state.label, prefs.current.restTimerVolume);
         set({ ...state, endAt, total: Math.max(1, state.total + d) });
       },
       stop: () => {

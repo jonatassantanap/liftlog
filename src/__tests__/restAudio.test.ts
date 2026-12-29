@@ -16,4 +16,15 @@ describe('background rest track', () => {
     const chime = w.slice(44 + 90 * rate);
     expect(Math.max(...chime) - Math.min(...chime)).toBeGreaterThan(200); // loud
   });
+  it('gets louder at each volume level, without clipping at the top', () => {
+    const stats = (['low', 'medium', 'high', 'max'] as const).map((v) => {
+      const x = [...restClipWav(0, v).slice(44)].map((b) => b - 128);
+      return { rms: Math.sqrt(x.reduce((a, b) => a + b * b, 0) / x.length), peak: Math.max(...x.map(Math.abs)) };
+    });
+    expect(stats[1].rms / stats[0].rms).toBeCloseTo(2, 1);
+    expect(stats[2].rms / stats[1].rms).toBeCloseTo(2, 1);
+    expect(stats[3].rms / stats[2].rms).toBeGreaterThan(1.2);
+    expect(stats[3].peak).toBeLessThanOrEqual(128);
+    expect(restClipWav(0)).toEqual(restClipWav(0, 'high')); // default = the original level
+  });
 });

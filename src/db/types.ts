@@ -385,6 +385,8 @@ export interface AISettings {
   model: string;
 }
 
+export type RestVolume = 'low' | 'medium' | 'high' | 'max';
+
 export interface Settings {
   id: 'app';
   unit: WeightUnit;
@@ -400,6 +402,8 @@ export interface Settings {
   intensityDisplay: 'rpe' | 'rir';
   restTimerSound: boolean;
   restTimerVibrate: boolean;
+  /** Loudness of the end-of-rest beep. Undefined = 'high' (the original level). */
+  restTimerVolume?: RestVolume;
   /** Play the rest as one audio track so the beep also sounds with the app in the background (iPhone). Pauses other apps' music. Default on. */
   restTimerBackground?: boolean;
   /**

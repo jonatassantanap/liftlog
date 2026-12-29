@@ -1,5 +1,5 @@
 import { disconnect as driveDisconnect, redirectUri as driveRedirectUri, startAuth as startDriveAuth, validToken } from '../lib/googleDrive';
-import { isAndroid } from '../lib/restAudio';
+import { isAndroid, previewChime } from '../lib/restAudio';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
 import { listImports, recomputePRs, undoImport } from '../lib/historyStore';
@@ -11,7 +11,7 @@ import { SpreadsheetButton } from '../components/ExportButtons';
 import { BackupButton } from '../components/BackupButton';
 import { db, updateSettings } from '../db/db';
 import { useSettings } from '../db/hooks';
-import type { Settings, WarmupTemplate, WeightUnit } from '../db/types';
+import type { RestVolume, Settings, WarmupTemplate, WeightUnit } from '../db/types';
 import { uid } from '../lib/id';
 
 const KG_PER_LB = 0.45359237;
@@ -130,6 +130,19 @@ export default function SettingsPage() {
             <Toggle label="Som do descanso" checked={s.restTimerSound} onChange={(v) => set({ restTimerSound: v })} />
             <Toggle label="Vibrar" checked={s.restTimerVibrate} onChange={(v) => set({ restTimerVibrate: v })} />
           </div>
+          {s.restTimerSound && (
+            <Field group label="Volume do alarme de fim de descanso" hint="Toque em uma opção para ouvir. O som também depende do volume de mídia do celular.">
+              <Segmented
+                value={s.restTimerVolume ?? 'high'}
+                options={['low', 'medium', 'high', 'max']}
+                labels={['Baixo', 'Médio', 'Alto', 'Máximo']}
+                onChange={(v) => {
+                  previewChime(v as RestVolume);
+                  void set({ restTimerVolume: v as RestVolume });
+                }}
+              />
+            </Field>
+          )}
           {s.restTimerSound && (
             <div className="space-y-1">
               {isAndroid() ? (
