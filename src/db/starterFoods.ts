@@ -205,6 +205,14 @@ export const BOLOGNESE_V25 = {
   to: { protein: 13.4, carbs: 3.5, fat: 9.9 },
 };
 
+/**
+ * The same recipe already mixed (v26), per 100 g: all the v25 sauce (~1.94 kg) with the 800 g of dry penne,
+ * ~1.85 kg cooked (v23 pasta values). Total ~367 P / 639 C / 208 G (~5900 kcal) over ~3.79 kg. No parmesan.
+ */
+export const STARTER_FOODS_V26: StarterFood[] = [
+  { name: 'Penne à bolonhesa tradicional 100g', portion: '100 g com molho', protein: 9.7, carbs: 16.9, fat: 5.5, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));

@@ -56,7 +56,7 @@ it('v7 adds the starter foods once, keeping foods already saved with the same na
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods).toHaveLength(55); // 5 (v7) + 2 beers (v8) + popcorn (v9) + 12 party (v10) + pasta (v11) + 11 (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17) + tasting menu (v18) + torrone (v19) + negroni (v20) + 2 rices (v21) + pasta + bolognese (v23)
+  expect(foods).toHaveLength(56); // 5 (v7) + 2 beers (v8) + popcorn (v9) + 12 party (v10) + pasta (v11) + 11 (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17) + tasting menu (v18) + torrone (v19) + negroni (v20) + 2 rices (v21) + pasta + bolognese (v23) + mixed penne (v26)
   expect(foods.find((f) => f.id === 'mine')!.portion).toBe('1 sachê');
   const req = foods.find((f) => f.name === 'Requeijão cremoso')!;
   expect(req.protein * 4 + req.carbs * 4 + req.fat * 9).toBeCloseTo(79.2, 0);
@@ -106,7 +106,7 @@ it('v10 adds kids-party foods per unit, with plausible kcal', async () => {
     const f = foods.find((x) => x.name === n)!;
     return 4 * f.protein + 4 * f.carbs + 9 * f.fat;
   };
-  expect(foods).toHaveLength(47); // + pasta (v11) + 11 foods (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17) + tasting menu (v18) + torrone (v19) + negroni (v20) + 2 rices (v21) + pasta + bolognese (v23)
+  expect(foods).toHaveLength(48); // + pasta (v11) + 11 foods (v12) + sandwich (v13) + barbecue (v14) + 11 (v15; Santo Casamenteiro already there) + wine (v16) + 2 panettones (v17) + tasting menu (v18) + torrone (v19) + negroni (v20) + 2 rices (v21) + pasta + bolognese (v23) + mixed penne (v26)
   expect(kcal('Coxinha (festa)')).toBeCloseTo(71, 0);
   expect(kcal('Brigadeiro')).toBeCloseTo(61, 0);
   expect(kcal('Mini hambúrguer (festa)')).toBeCloseTo(108.5, 0);
@@ -163,7 +163,7 @@ it('v18 adds the Izakaya Nankin tasting menu at 80%', async () => {
   const db = new LiftLogDB(name);
   await db.open();
   const foods = await db.foods.toArray();
-  expect(foods).toHaveLength(7); // + torrone (v19) + negroni (v20) + 2 rices (v21) + pasta + bolognese (v23)
+  expect(foods).toHaveLength(8); // + torrone (v19) + negroni (v20) + 2 rices (v21) + pasta + bolognese (v23) + mixed penne (v26)
   const m = foods.find((f) => f.name.startsWith('Menu'))!;
   expect(m.name).toBe('Menu degustação Izakaya Nankin (80%)');
   expect(4 * m.protein + 4 * m.carbs + 9 * m.fat).toBeCloseTo(1156.8, 1);
@@ -246,7 +246,7 @@ it('v23 adds the traditional bolognese and cooked pasta, keeping the leaner sauc
     const f = foods.find((x) => x.name === n)!;
     return Math.round(4 * f.protein + 4 * f.carbs + 9 * f.fat);
   };
-  expect(foods).toHaveLength(3);
+  expect(foods).toHaveLength(4); // + mixed penne (v26)
   expect(foods.find((f) => f.id === 'own')).toEqual(own);
   expect(kcal('Macarrão grano duro cozido 100g')).toBe(155);
   expect(kcal('Molho bolonhesa tradicional 100g')).toBe(157); // 197 in v23, 149 in v24
@@ -267,7 +267,7 @@ it('v24 and v25 correct the traditional bolognese in place, but not if edited by
     v23.close();
     const db = new LiftLogDB(name);
     await db.open();
-    expect(await db.foods.toArray()).toEqual([expected]);
+    expect(await db.foods.where('name').equals(sauce.name).toArray()).toEqual([expected]);
     db.close();
   }
 });
@@ -282,6 +282,24 @@ it('v25 corrects the sauce on a phone already on v24', async () => {
   v24.close();
   const db = new LiftLogDB(name);
   await db.open();
-  expect(await db.foods.toArray()).toEqual([{ ...sauce, protein: 13.4, carbs: 3.5, fat: 9.9 }]);
+  expect(await db.foods.where('name').equals(sauce.name).toArray()).toEqual([{ ...sauce, protein: 13.4, carbs: 3.5, fat: 9.9 }]);
+  db.close();
+});
+
+it('v26 adds the penne already mixed with the sauce, leaving the separate items alone', async () => {
+  const name = 'liftlog-migration-v26';
+  const sauce = { id: 'food_v23_1', name: 'Molho bolonhesa tradicional 100g', portion: '100 g', protein: 13.4, carbs: 3.5, fat: 9.9, alcohol: 0, favorite: 1, usedCount: 2, createdAt: 1 };
+  const v25 = new Dexie(name);
+  v25.version(25).stores({ settings: 'id', foods: 'id, name, favorite' });
+  await v25.open();
+  await v25.table('foods').put(sauce);
+  v25.close();
+  const db = new LiftLogDB(name);
+  await db.open();
+  const foods = await db.foods.toArray();
+  expect(foods).toHaveLength(2);
+  expect(foods.find((f) => f.id === sauce.id)).toEqual(sauce);
+  const p = foods.find((f) => f.name === 'Penne à bolonhesa tradicional 100g')!;
+  expect(Math.round(4 * p.protein + 4 * p.carbs + 9 * p.fat)).toBe(156);
   db.close();
 });

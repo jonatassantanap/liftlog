@@ -1,4 +1,4 @@
-import { BOLOGNESE_V24, BOLOGNESE_V25, STARTER_FOODS_V8, STARTER_FOODS_V9, STARTER_FOODS_V10, STARTER_FOODS_V11, STARTER_FOODS_V12, STARTER_FOODS_V13, STARTER_FOODS_V14, STARTER_FOODS_V15, STARTER_FOODS_V16, STARTER_FOODS_V17, STARTER_FOODS_V18, STARTER_FOODS_V19, STARTER_FOODS_V20, STARTER_FOODS_V21, STARTER_FOODS_V23, missingStarterFoods } from './starterFoods';
+import { BOLOGNESE_V24, BOLOGNESE_V25, STARTER_FOODS_V8, STARTER_FOODS_V9, STARTER_FOODS_V10, STARTER_FOODS_V11, STARTER_FOODS_V12, STARTER_FOODS_V13, STARTER_FOODS_V14, STARTER_FOODS_V15, STARTER_FOODS_V16, STARTER_FOODS_V17, STARTER_FOODS_V18, STARTER_FOODS_V19, STARTER_FOODS_V20, STARTER_FOODS_V21, STARTER_FOODS_V23, STARTER_FOODS_V26, missingStarterFoods } from './starterFoods';
 import Dexie, { type EntityTable } from 'dexie';
 import { seedExercises } from './seed';
 import { refreshCreatine } from '../lib/creatine';
@@ -206,6 +206,11 @@ export class LiftLogDB extends Dexie {
           .modify(to);
       });
     }
+
+    this.version(26).upgrade(async (tx) => {
+      const names = (await tx.table('foods').toArray()).map((f: { name: string }) => f.name);
+      await tx.table('foods').bulkAdd(missingStarterFoods(names, Date.now(), STARTER_FOODS_V26, 'v26'));
+    });
 
     this.on('populate', (tx) => {
       tx.table('exercises').bulkAdd(seedExercises());
