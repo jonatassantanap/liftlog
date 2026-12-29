@@ -213,6 +213,11 @@ export const STARTER_FOODS_V26: StarterFood[] = [
   { name: 'Penne à bolonhesa tradicional 100g', portion: '100 g com molho', protein: 9.7, carbs: 16.9, fat: 5.5, alcohol: 0 },
 ];
 
+/** Grated parmesan per 100 g (v27), owner asked. TACO "queijo, parmesão" (453 kcal there; 4/4/9 gives 451). */
+export const STARTER_FOODS_V27: StarterFood[] = [
+  { name: 'Queijo parmesão ralado 100g', portion: '100 g', protein: 35.6, carbs: 1.7, fat: 33.5, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
