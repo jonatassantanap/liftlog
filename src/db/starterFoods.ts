@@ -218,6 +218,15 @@ export const STARTER_FOODS_V27: StarterFood[] = [
   { name: 'Queijo parmesão ralado 100g', portion: '100 g', protein: 35.6, carbs: 1.7, fat: 33.5, alcohol: 0 },
 ];
 
+/**
+ * The owner's chicken curry mixed with its rice, per 100 g (v28). Recipe totals 317 P / 359 C / 89 G
+ * (3610 kcal) over an estimated 3.2 kg ready to eat. That estimate says 113 kcal; the app shows 110
+ * because kcal always comes from the macros (4/4/9).
+ */
+export const STARTER_FOODS_V28: StarterFood[] = [
+  { name: 'Arroz com frango curry', portion: '100 g', protein: 9.9, carbs: 11.2, fat: 2.8, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
