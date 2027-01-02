@@ -227,6 +227,16 @@ export const STARTER_FOODS_V28: StarterFood[] = [
   { name: 'Arroz com frango curry', portion: '100 g', protein: 9.9, carbs: 11.2, fat: 2.8, alcohol: 0 },
 ];
 
+/**
+ * The owner's two "fitness" penne bolognese recipes, per 100 g ready to eat (v29), macros given by the owner.
+ * Estimate from 2027-01-02, without parmesan; the owner will correct them in the app with the pot's real weight,
+ * so a later migration must not overwrite them. Alcohol 0 confirmed by the owner.
+ */
+export const STARTER_FOODS_V29: StarterFood[] = [
+  { name: 'Penne Bolonhesa Fitness Seleta', portion: '100 g pronto para comer', protein: 11, carbs: 11.7, fat: 3.3, alcohol: 0 },
+  { name: 'Penne Bolonhesa Fitness Legumes Inteiros', portion: '100 g pronto para comer', protein: 10.7, carbs: 10.4, fat: 3.3, alcohol: 0 },
+];
+
 /** Adds the foods whose name isn't saved yet (case-insensitive). */
 export function missingStarterFoods(existingNames: string[], now: number, list: StarterFood[] = STARTER_FOODS_V7, tag = 'v7'): Food[] {
   const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
